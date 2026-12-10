@@ -1,6 +1,8 @@
 import math
 import time
 import argparse
+import json
+from pathlib import Path
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -18,11 +20,6 @@ import equinox as eqx  # https://github.com/patrick-kidger/equinox
 import optax  # https://github.com/deepmind/optax
 
 matplotlib.rcParams.update({"font.size": 30})
-
-_one_third = 1 / 3
-_two_thirds = 2 / 3
-_one_sixth = 1 / 6
-
 
 class Func(eqx.Module):
     mlp: eqx.nn.MLP
@@ -53,8 +50,9 @@ class NeuralCDE(eqx.Module):
     linear: eqx.nn.Linear
     diffrax_solver: bool
     unroll: int
+    solver: str
 
-    def __init__(self, data_size, hidden_size, width_size, depth, key, unroll, diffrax_solver=False, **kwargs):
+    def __init__(self, data_size, hidden_size, width_size, depth, key, unroll, diffrax_solver=False, solver="ralston", **kwargs):
         super().__init__(**kwargs)
         ikey, fkey, lkey = jrandom.split(key, 3)
         self.initial = eqx.nn.MLP(
@@ -63,98 +61,50 @@ class NeuralCDE(eqx.Module):
         self.linear = eqx.nn.Linear(hidden_size, 1, key=lkey)
         self.unroll = unroll
         self.diffrax_solver = diffrax_solver
+        if solver not in ("euler", "ralston") or unroll < 1:
+            raise ValueError("solver must be euler/ralston and unroll must be positive")
+        self.solver = solver
 
-    def func_contr_term(self, term, dt):
-        def f(t, y, args=None):
-            return term.vf_prod(t, y, args=None, control=dt)
-        return f
-
-    # https://en.wikipedia.org/wiki/List_of_Runge%E2%80%93Kutta_methods#Ralston's_method
-    def ralston_step_fn(self, carry, func):
-        (i, t0, dt, y0) = carry
-        t1 = t0 + dt
-        k1 = func(t0, y0, args=None)
-        k2 = func(t0 + 0.5 * dt, y0 + 0.5 * k1, args=None)
-        k3 = func(t0 + 3/4 * dt, y0 + 3/4 * k2)
-        y1 = (2 / 9 * k1 + 1 / 3 * k2 + 4 / 9 * k3) * dt + y0
-        carry = (i+1, t1, dt, y1)
-        return (carry, y1)
-
-    # https://en.wikipedia.org/wiki/List_of_Runge%E2%80%93Kutta_methods#Classic_fourth-order_method
-    def rk4_step_fn(self, carry, func):
-        (i, t0, dt, y0) = carry
-        t1 = t0 + dt
-        half_dt = dt * 0.5
-        k1 = func(t0, y0, args=None)
-        k2 = func(t0 + half_dt, y0 + half_dt * k1, args=None)
-        k3 = func(t0 + half_dt, y0 + half_dt * k2)
-        k4 = func(t1, y0 + dt * k3, args=None)
-        y1 = (k1 + 2 * (k2 + k3) + k4) * dt * _one_sixth + y0
-        carry = (i+1, t1, dt, y1)
-        return (carry, y1)
-
-    def rk4_alt_step_fn(self, carry, func):
-        (i, t0, dt, y0) = carry
-        t1 = t0 + dt
-        k1 = func(t0, y0, args=None)
-        k2 = func(t0 + dt * _one_third, y0 + dt * k1 * _one_third, args=None)
-        k3 = func(t0 + dt * _two_thirds, y0 + dt * (k2 - k1 * _one_third))
-        k4 = func(t1, y0 + dt * (k1 - k2 + k3), args=None)
-        y1 = (k1 + 3 * (k2 + k3) + k4) * dt * 0.125 + y0
-        carry = (i+1, t1, dt, y1)
-        return (carry, y1)
-
-    def euler_step_fn(self, carry, func):
-        (i, t0, dt, y0) = carry
-        control = dt
-        y1 = y0 + dt * func(t0, y0, args=None)
-        t1 = t0 + dt
-        carry = (i+1, t1, dt, y1)
-        return (carry, y1)
-
-    def __call__(self, ts, coeffs, evolving_out=False, unroll=1):
+    def solve(self, ts, coeffs, evolving_out=False):
+        """Integrate each observation interval; classification needs only the end state."""
         control = diffrax.CubicInterpolation(ts, coeffs)
         term = diffrax.ControlTerm(self.func, control).to_ode()
-        dt0 = ts[1] - ts[0]
         y0 = self.initial(control.evaluate(ts[0]))
-        func = self.func_contr_term(term, dt0)
-        carry = (0, ts[0], dt0, y0)
-
-        def step_fn(carry, inp=None):
-            del inp
-            return self.ralston_step_fn(carry, func)
-
         if self.diffrax_solver:
-            solver = diffrax.Bosh3()
-            if evolving_out:
-                saveat = diffrax.SaveAt(steps=True)
-            else:
-                saveat = diffrax.SaveAt(t1=True)
             solution = diffrax.diffeqsolve(
-                term,
-                solver,
-                ts[0],
-                ts[-1],
-                dt0,
-                y0,
-                max_steps=ts.shape[0],
-                saveat=saveat,
+                term, diffrax.Euler() if self.solver == "euler" else diffrax.Bosh3(),
+                ts[0], ts[-1], None, y0,
+                stepsize_controller=diffrax.StepTo(ts=ts),
+                saveat=diffrax.SaveAt(ts=ts) if evolving_out else diffrax.SaveAt(t1=True),
+                max_steps=len(ts) - 1,
             )
-            ys = solution.ys
-        else:
-            _, ys = jax.lax.scan(step_fn, carry, xs=None,
-                                 length=len(ts), unroll=self.unroll)
+            return solution.ys if evolving_out else solution.ys[0]
 
+        def step(y, interval):
+            t0, dt = interval
+            # vf is the derivative: vf_prod(..., control=dt) would already multiply by dt.
+            k1 = term.vf(t0, y, None)
+            if self.solver == "euler":
+                yn = y + dt * k1
+            else:
+                k2 = term.vf(t0 + dt * 0.5, y + dt * 0.5 * k1, None)
+                k3 = term.vf(t0 + dt * 0.75, y + dt * 0.75 * k2, None)
+                yn = y + dt * (2 / 9 * k1 + 1 / 3 * k2 + 4 / 9 * k3)
+            return yn, yn if evolving_out else None
+
+        yn, ys = jax.lax.scan(step, y0, (ts[:-1], jnp.diff(ts)), unroll=self.unroll)
+        return jnp.concatenate([y0[None], ys], axis=0) if evolving_out else yn
+
+    def __call__(self, ts, coeffs, evolving_out=False):
+        ys = self.solve(ts, coeffs, evolving_out=evolving_out)
         if evolving_out:
-            prediction = jax.vmap(lambda y: jnn.sigmoid(self.linear(y))[0])(ys)
-        else:
-            (prediction,) = jnn.sigmoid(self.linear(ys[-1]))
-        return prediction
+            return jax.vmap(lambda y: jnn.sigmoid(self.linear(y))[0])(ys)
+        return jnn.sigmoid(self.linear(ys))[0]
 
 
-def get_data(dataset_size, add_noise, *, key):
+def get_data(dataset_size, add_noise, *, key, num_timesteps=100):
     theta_key, noise_key = jrandom.split(key, 2)
-    length = 100
+    length = num_timesteps
     theta = jrandom.uniform(theta_key, (dataset_size,),
                             minval=0, maxval=2 * math.pi)
     y0 = jnp.stack([jnp.cos(theta), jnp.sin(theta)], axis=-1)
@@ -185,6 +135,7 @@ def dataloader(arrays, batch_size, *, key):
         (key,) = jrandom.split(key, 1)
         start = 0
         end = batch_size
+        # Preserve the historical batch sequence for comparison with archived runs.
         while end < dataset_size:
             batch_perm = perm[start:end]
             yield tuple(array[batch_perm] for array in arrays)
@@ -198,11 +149,11 @@ def train(args):
         key, 4)
 
     ts, coeffs, labels, data_size = get_data(
-        args.dataset_size, args.add_noise, key=train_data_key
+        args.dataset_size, args.add_noise, key=train_data_key, num_timesteps=args.num_timesteps
     )
 
     model = NeuralCDE(data_size, args.hidden_size, args.width_size, args.depth,
-                      key=model_key, unroll=args.unroll, diffrax_solver=args.diffrax_solver)
+                      key=model_key, unroll=args.unroll, diffrax_solver=args.diffrax_solver, solver=args.solver)
 
     @eqx.filter_jit
     def loss(model, ti, label_i, coeff_i):
@@ -221,37 +172,64 @@ def train(args):
         (bxe, acc), grads = grad_loss(model, ti, label_i, coeff_i)
         updates, opt_state = optim.update(grads, opt_state)
         model = eqx.apply_updates(model, updates)
-        return bxe, acc, model, opt_state
+        return bxe, model, opt_state
 
     optim = optax.adam(args.lr)
     opt_state = optim.init(eqx.filter(model, eqx.is_inexact_array))
 
-    start_ts = time.time()
-    for step, data_i in zip(
-        range(args.num_iters), dataloader(
-            (ts, labels) + coeffs, args.batch_size, key=loader_key)
-    ):
-        start = time.time()
-        bxe, acc, model, opt_state = make_step(model, data_i, opt_state)
-        if step == 0:
-            compile_ts = time.time()
-        if (step % args.print_every) == 0 or step == args.num_iters - 1:
-            end = time.time()
-            print(
-                f"Step: {step}, Loss: {bxe}, Accuracy: {acc}, Computation time: "
-                f"{end - start}"
-            )
-    if args.print_time_use:
-        end_ts = time.time()
-        compile_time = compile_ts - start_ts
-        run_time = end_ts - compile_ts
-        print("unroll, compile_time, run_time, total_time")
-        print(f"{args.unroll}, {compile_time},{run_time }, {compile_time + run_time }")
+    # Prepare batches before timing, preserving the historical loader order.
+    batches = [batch for _, batch in zip(
+        range(args.num_iters), dataloader((ts, labels) + coeffs, args.batch_size, key=loader_key)
+    )]
+
+    def sync(tree):
+        for leaf in jtu.tree_leaves(tree):
+            if hasattr(leaf, "block_until_ready"):
+                leaf.block_until_ready()
+
+    sync((model, opt_state, batches))
+    start = time.perf_counter()
+    bxe, model, opt_state = make_step(model, batches[0], opt_state)
+    sync((bxe, model, opt_state))
+    first_seconds = time.perf_counter() - start
+    first_loss = float(bxe)
+    sync((model, opt_state, batches))
+    losses = []
+    start = time.perf_counter()
+    for batch in batches[1:]:
+        bxe, model, opt_state = make_step(model, batch, opt_state)
+        losses.append(bxe)
+    sync((losses, model, opt_state))
+    subsequent_seconds = time.perf_counter() - start
+    for leaf in jtu.tree_leaves(eqx.filter((losses, model, opt_state), eqx.is_array)):
+        if not bool(jnp.all(jnp.isfinite(leaf))):
+            raise FloatingPointError("Nonfinite loss, model, or optimizer state")
+    result = dict(config=vars(args), backend=jax.default_backend(),
+                  devices=[str(d) for d in jax.devices()], dtype=str(ts.dtype),
+                  versions={name: module.__version__ for name, module in
+                            [('jax', jax), ('diffrax', diffrax), ('equinox', eqx), ('optax', optax)]},
+                  observations=args.num_timesteps,
+                  integration_updates=args.num_timesteps - 1,
+                  implementation='diffrax' if args.diffrax_solver else 'gadus',
+                  actual_unroll=None if args.diffrax_solver else args.unroll,
+                  first_loss=first_loss, final_loss=float(bxe),
+                  first_step_seconds=first_seconds,
+                  subsequent_steps=args.num_iters - 1, subsequent_seconds=subsequent_seconds,
+                  total_seconds=first_seconds + subsequent_seconds,
+                  losses=[first_loss] + [float(value) for value in losses])
+    print(f"First step (compile + execution): {first_seconds:.6f}s; "
+          f"next {args.num_iters - 1} steps: {subsequent_seconds:.6f}s")
 
     ts, coeffs, labels, _ = get_data(
-        args.dataset_size, args.add_noise, key=test_data_key)
+        args.dataset_size, args.add_noise, key=test_data_key, num_timesteps=args.num_timesteps)
     bxe, acc = loss(model, ts, labels, coeffs)
     print(f"Test loss: {bxe}, Test Accuracy: {acc}")
+
+    result.update(test_loss=float(bxe), test_accuracy=float(acc))
+    if args.output:
+        path = Path(args.output)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(result, indent=2, allow_nan=False))
 
     # Plot results
     if args.plot:
@@ -290,7 +268,7 @@ def main():
     parser.add_argument('--batch-size', type=int, default=32)
     parser.add_argument('--lr', type=float, default=1e-2)
     parser.add_argument('--dataset-size', type=int, default=256)
-    parser.add_argument('--add-noise', type=bool, default=False)
+    parser.add_argument('--add-noise', action='store_true')
     parser.add_argument('--hidden-size', type=int, default=16)
     parser.add_argument('--width-size', type=int, default=128)
     parser.add_argument('--depth', type=int, default=2)
@@ -302,7 +280,11 @@ def main():
     parser.add_argument('--print-every', type=int, default=200)
     parser.add_argument('--diffrax-solver', action='store_true')
     parser.add_argument('--print-time-use', action='store_true')
+    parser.add_argument("--solver", choices=["euler", "ralston"], default="ralston")
+    parser.add_argument("--output", default=None)
     args = parser.parse_args()
+    if args.num_iters < 1 or args.num_timesteps < 2 or not 0 < args.batch_size < args.dataset_size:
+        parser.error("require iterations >= 1, timesteps >= 2, and 0 < batch < dataset")
 
     train(args)
 
