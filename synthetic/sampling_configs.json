@@ -1,0 +1,857 @@
+{
+  "schema": 1,
+  "order_seed": 5678,
+  "repeats": 3,
+  "unrolls": [
+    1,
+    2,
+    4,
+    5,
+    8,
+    10,
+    16,
+    20
+  ],
+  "workloads": [
+    {
+      "id": "mu-small",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-medium",
+      "kind": "mu",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 32,
+        "noise_size": 32,
+        "num_timesteps": 200,
+        "num_iters": 1000,
+        "width_size": 128,
+        "depth": 3
+      }
+    },
+    {
+      "id": "mu-wide",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 256,
+        "depth": 4
+      }
+    },
+    {
+      "id": "mu_sigma-small",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "mu_depth": 2,
+        "sigma_width_size": 64,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-medium",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 32,
+        "noise_size": 32,
+        "num_timesteps": 200,
+        "num_iters": 1000,
+        "mu_width_size": 128,
+        "mu_depth": 3,
+        "sigma_width_size": 128,
+        "sigma_depth": 3
+      }
+    },
+    {
+      "id": "mu_sigma-wide",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 256,
+        "mu_depth": 4,
+        "sigma_width_size": 256,
+        "sigma_depth": 4
+      }
+    },
+    {
+      "id": "mu-width-32",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 32,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-width-128",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 128,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-width-256",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 256,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-width-512",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 512,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-width-768",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 768,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-depth-1",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 1
+      }
+    },
+    {
+      "id": "mu-depth-3",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 3
+      }
+    },
+    {
+      "id": "mu-depth-4",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 4
+      }
+    },
+    {
+      "id": "mu-depth-6",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 6
+      }
+    },
+    {
+      "id": "mu-batch_size-8",
+      "kind": "mu",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-batch_size-64",
+      "kind": "mu",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-batch_size-128",
+      "kind": "mu",
+      "args": {
+        "batch_size": 128,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-hidden_size-4",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 4,
+        "noise_size": 4,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-hidden_size-64",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 64,
+        "noise_size": 64,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-num_timesteps-500",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 500,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-cross-01",
+      "kind": "mu",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 4,
+        "noise_size": 4,
+        "num_timesteps": 50,
+        "num_iters": 1000,
+        "width_size": 32,
+        "depth": 1
+      }
+    },
+    {
+      "id": "mu-cross-02",
+      "kind": "mu",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 200,
+        "num_iters": 1000,
+        "width_size": 128,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-cross-03",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 32,
+        "noise_size": 32,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 256,
+        "depth": 3
+      }
+    },
+    {
+      "id": "mu-cross-04",
+      "kind": "mu",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 512,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-cross-05",
+      "kind": "mu",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 4,
+        "noise_size": 4,
+        "num_timesteps": 50,
+        "num_iters": 1000,
+        "width_size": 768,
+        "depth": 1
+      }
+    },
+    {
+      "id": "mu-cross-06",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 200,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 6
+      }
+    },
+    {
+      "id": "mu-cross-07",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 64,
+        "noise_size": 64,
+        "num_timesteps": 50,
+        "num_iters": 1000,
+        "width_size": 128,
+        "depth": 4
+      }
+    },
+    {
+      "id": "mu-cross-08",
+      "kind": "mu",
+      "args": {
+        "batch_size": 128,
+        "hidden_size": 4,
+        "noise_size": 4,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "width_size": 256,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-cross-09",
+      "kind": "mu",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 32,
+        "noise_size": 32,
+        "num_timesteps": 500,
+        "num_iters": 1000,
+        "width_size": 32,
+        "depth": 3
+      }
+    },
+    {
+      "id": "mu-cross-10",
+      "kind": "mu",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 32,
+        "noise_size": 32,
+        "num_timesteps": 50,
+        "num_iters": 1000,
+        "width_size": 512,
+        "depth": 1
+      }
+    },
+    {
+      "id": "mu-cross-11",
+      "kind": "mu",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 64,
+        "noise_size": 64,
+        "num_timesteps": 500,
+        "num_iters": 1000,
+        "width_size": 64,
+        "depth": 2
+      }
+    },
+    {
+      "id": "mu-cross-12",
+      "kind": "mu",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 200,
+        "num_iters": 1000,
+        "width_size": 256,
+        "depth": 4
+      }
+    },
+    {
+      "id": "mu_sigma-width-32",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 32,
+        "sigma_width_size": 32,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-width-128",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 128,
+        "sigma_width_size": 128,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-width-256",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 256,
+        "sigma_width_size": 256,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-width-512",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 512,
+        "sigma_width_size": 512,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-width-768",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 768,
+        "sigma_width_size": 768,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-depth-1",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 1,
+        "sigma_depth": 1
+      }
+    },
+    {
+      "id": "mu_sigma-depth-3",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 3,
+        "sigma_depth": 3
+      }
+    },
+    {
+      "id": "mu_sigma-depth-4",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 4,
+        "sigma_depth": 4
+      }
+    },
+    {
+      "id": "mu_sigma-depth-6",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 6,
+        "sigma_depth": 6
+      }
+    },
+    {
+      "id": "mu_sigma-batch_size-8",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-batch_size-64",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-batch_size-128",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 128,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-hidden_size-4",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 4,
+        "noise_size": 4,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-hidden_size-64",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 64,
+        "noise_size": 64,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-num_timesteps-500",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 500,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-cross-01",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 4,
+        "noise_size": 4,
+        "num_timesteps": 50,
+        "num_iters": 1000,
+        "mu_width_size": 32,
+        "sigma_width_size": 32,
+        "mu_depth": 1,
+        "sigma_depth": 1
+      }
+    },
+    {
+      "id": "mu_sigma-cross-02",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 200,
+        "num_iters": 1000,
+        "mu_width_size": 128,
+        "sigma_width_size": 64,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-cross-03",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 32,
+        "noise_size": 32,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 256,
+        "sigma_width_size": 128,
+        "mu_depth": 3,
+        "sigma_depth": 3
+      }
+    },
+    {
+      "id": "mu_sigma-cross-04",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 512,
+        "sigma_width_size": 256,
+        "mu_depth": 2,
+        "sigma_depth": 1
+      }
+    },
+    {
+      "id": "mu_sigma-cross-05",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 4,
+        "noise_size": 4,
+        "num_timesteps": 50,
+        "num_iters": 1000,
+        "mu_width_size": 768,
+        "sigma_width_size": 32,
+        "mu_depth": 1,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-cross-06",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 200,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 64,
+        "mu_depth": 6,
+        "sigma_depth": 3
+      }
+    },
+    {
+      "id": "mu_sigma-cross-07",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 64,
+        "noise_size": 64,
+        "num_timesteps": 50,
+        "num_iters": 1000,
+        "mu_width_size": 128,
+        "sigma_width_size": 128,
+        "mu_depth": 4,
+        "sigma_depth": 1
+      }
+    },
+    {
+      "id": "mu_sigma-cross-08",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 128,
+        "hidden_size": 4,
+        "noise_size": 4,
+        "num_timesteps": 100,
+        "num_iters": 1000,
+        "mu_width_size": 256,
+        "sigma_width_size": 256,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-cross-09",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 32,
+        "noise_size": 32,
+        "num_timesteps": 500,
+        "num_iters": 1000,
+        "mu_width_size": 32,
+        "sigma_width_size": 32,
+        "mu_depth": 3,
+        "sigma_depth": 3
+      }
+    },
+    {
+      "id": "mu_sigma-cross-10",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 32,
+        "hidden_size": 32,
+        "noise_size": 32,
+        "num_timesteps": 50,
+        "num_iters": 1000,
+        "mu_width_size": 512,
+        "sigma_width_size": 64,
+        "mu_depth": 1,
+        "sigma_depth": 1
+      }
+    },
+    {
+      "id": "mu_sigma-cross-11",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 8,
+        "hidden_size": 64,
+        "noise_size": 64,
+        "num_timesteps": 500,
+        "num_iters": 1000,
+        "mu_width_size": 64,
+        "sigma_width_size": 128,
+        "mu_depth": 2,
+        "sigma_depth": 2
+      }
+    },
+    {
+      "id": "mu_sigma-cross-12",
+      "kind": "mu_sigma",
+      "args": {
+        "batch_size": 64,
+        "hidden_size": 16,
+        "noise_size": 16,
+        "num_timesteps": 200,
+        "num_iters": 1000,
+        "mu_width_size": 256,
+        "sigma_width_size": 256,
+        "mu_depth": 4,
+        "sigma_depth": 3
+      }
+    }
+  ]
+}

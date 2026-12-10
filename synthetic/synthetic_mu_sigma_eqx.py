@@ -1,4 +1,7 @@
 import time
+import json
+from dataclasses import asdict
+from pathlib import Path
 import math
 import argparse
 from typing import Union, Sequence
@@ -273,7 +276,7 @@ def train_step(model, y0, t0, dt, num_timesteps, optimizer, opt_state, unroll, k
     updates, opt_state = optimizer.update(grads, opt_state)
     model = eqx.apply_updates(model, updates)
 
-    return loss, model
+    return loss, model, opt_state
 
 
 def train(args):
@@ -305,25 +308,49 @@ def train(args):
 
     opt_state = optimizer.init(eqx.filter(model, eqx.is_inexact_array))
 
-    start_time = time.time()
+    if args.num_iters < 2 or min(args.num_timesteps, args.unroll, args.batch_size) < 1:
+        raise ValueError("Require >=2 training updates and positive integration steps, k, batch")
+    # Generate identical key sequences for all k outside the measured region.
+    keys = []
+    for _ in range(args.num_iters):
+        key, _ = jrandom.split(key)
+        keys.append(key)
 
-    for step in range(args.num_iters):
-        key, _ = jax.random.split(key)
-        loss = train_step(model, y0, 0, 0.1, args.num_timesteps,
-                          optimizer, opt_state, unroll=args.unroll, key=key)
+    def sync(tree):
+        for value in jax.tree_util.tree_leaves(tree):
+            if hasattr(value, "block_until_ready"):
+                value.block_until_ready()
 
-        if step == 0:
-            compile_time = time.time()
-            # iter_time = time.time()
-        # print(f"iter: {time.time() - iter_time}")
-        # iter_time = time.time()
-        # if step % 100 == 0 and step > 0:
-        #     iter_time_list.append(time.time() - iter_time)
-        #     iter_time = time.time()
-
-    features.append(compile_time - start_time)
-    features.append(time.time() - compile_time)
-    print(','.join(map(str, features)))
+    sync((model, opt_state, y0, keys))
+    start = time.perf_counter()
+    value, model, opt_state = train_step(
+        model, y0, args.t0, args.dt, args.num_timesteps, optimizer, opt_state, args.unroll, keys[0])
+    sync((value, model, opt_state))
+    first_seconds = time.perf_counter() - start
+    values = [value]
+    sync((model, opt_state, y0, keys))
+    start = time.perf_counter()
+    for key in keys[1:]:
+        value, model, opt_state = train_step(
+            model, y0, args.t0, args.dt, args.num_timesteps, optimizer, opt_state, args.unroll, key)
+        values.append(value)
+    sync((values, model, opt_state))
+    subsequent_seconds = time.perf_counter() - start
+    for leaf in jax.tree_util.tree_leaves(eqx.filter((values, model, opt_state), eqx.is_array)):
+        if not bool(jnp.all(jnp.isfinite(leaf))):
+            raise FloatingPointError("Nonfinite training result; do not use this timing sample")
+    assert len(features) == 16
+    result = dict(schema="synthetic-v2", config=asdict(args), features=features,
+                  first_step_seconds=first_seconds, subsequent_seconds=subsequent_seconds,
+                  subsequent_steps=args.num_iters - 1,
+                  steady_step_seconds=subsequent_seconds / (args.num_iters - 1),
+                  total_seconds=first_seconds + subsequent_seconds,
+                  losses=[float(v) for v in values],
+                  backend=jax.default_backend(), devices=[str(d) for d in jax.devices()],
+                  versions=dict(jax=jax.__version__, equinox=eqx.__version__, optax=optax.__version__))
+    # New label names/units: never append these rows to the old CSV schema.
+    print(json.dumps(result, allow_nan=False))
+    return result
 
 
 @dataclass
@@ -344,57 +371,31 @@ class Args:
 
     # dynamic unroll
     unroll: int
-    T: float = 1.0
+    t0: float = 0.0
+    dt: float = 0.1
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--batch_size', type=int, default=256)
-    parser.add_argument('--num_timesteps', type=int, default=200)
-
-    cli_args = parser.parse_args()
-    batch_size = cli_args.batch_size
-    num_timesteps = cli_args.num_timesteps
-    # warm up run
-    args = Args(batch_size=batch_size,
-                hidden_size=64,
-                noise_size=64,
-                num_timesteps=num_timesteps,
-                num_iters=1000,
-                mu_depth=3,
-                mu_width_size=64,
-                sigma_depth=3,
-                sigma_width_size=64,
-                unroll=1)
-    # dummy run
-    train(args)
-
-    for width_size in [768, 512, 256, 128]:
-        # for width_size in [256, 128]:
-        # for depth in [3, 4, 5, 6]:
-        for depth in [6, 5, 4, 3]:
-            for hidden_size in [64, 32, 16]:
-                n = 0
-                while n <= 5:
-                    if n == 0:
-                        unroll = 1
-                    else:
-                        unroll = math.ceil(n * num_timesteps / 10)
-                        if unroll > 100:
-                            break
-                    args = Args(batch_size=batch_size,
-                                hidden_size=hidden_size,
-                                noise_size=hidden_size,
-                                num_timesteps=num_timesteps,
-                                num_iters=1000,
-                                mu_depth=depth,
-                                mu_width_size=width_size,
-                                sigma_depth=depth,
-                                sigma_width_size=width_size,
-                                unroll=unroll)
-                    n += 1
-                    train(args=args)
+    parser = argparse.ArgumentParser(description="One synthetic configuration per process")
+    parser.add_argument("--batch_size", type=int, default=32)
+    parser.add_argument("--hidden_size", type=int, default=16)
+    parser.add_argument("--noise_size", type=int, default=16)
+    parser.add_argument("--num_timesteps", type=int, default=100)
+    parser.add_argument("--num_iters", type=int, default=1000)
+    parser.add_argument("--unroll", type=int, default=1)
+    parser.add_argument("--mu_width_size", type=int, default=64)
+    parser.add_argument("--sigma_width_size", type=int, default=64)
+    parser.add_argument("--mu_depth", type=int, default=3)
+    parser.add_argument("--sigma_depth", type=int, default=3)
+    parser.add_argument("--output", default=None)
+    ns = vars(parser.parse_args())
+    output = ns.pop("output")
+    result = train(Args(**ns))
+    if output:
+        path = Path(output)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(result, indent=2, allow_nan=False))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
