@@ -1,5 +1,7 @@
 import time
 import argparse
+import json
+from pathlib import Path
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -42,9 +44,10 @@ class LatentODE(eqx.Module):
 
     diffrax_solver: bool
     unroll: int
+    solver: str
 
     def __init__(
-        self, *, data_size, hidden_size, latent_size, width_size, depth, key, diffrax_solver=False, unroll=1, **kwargs
+        self, *, data_size, hidden_size, latent_size, width_size, depth, key, diffrax_solver=False, unroll=1, solver="ralston", **kwargs
     ):
         super().__init__(**kwargs)
 
@@ -74,7 +77,10 @@ class LatentODE(eqx.Module):
         self.latent_size = latent_size
 
         self.diffrax_solver = diffrax_solver
+        if solver not in ("euler", "ralston") or not isinstance(unroll, int) or unroll < 1:
+            raise ValueError("Expected euler/ralston and positive integer unroll")
         self.unroll = unroll
+        self.solver = solver
     # Encoder of the VAE
 
     def _latent(self, ts, ys, key):
@@ -93,8 +99,8 @@ class LatentODE(eqx.Module):
         (i, t0, dt, y0) = carry
         t1 = t0 + dt
         k1 = self.func(t0, y0, args=None)
-        k2 = self.func(t0 + 0.5 * dt, y0 + 0.5 * k1, args=None)
-        k3 = self.func(t0 + 3/4 * dt, y0 + 3/4 * k2)
+        k2 = self.func(t0 + 0.5 * dt, y0 + 0.5 * dt * k1, args=None)
+        k3 = self.func(t0 + 3/4 * dt, y0 + 3/4 * dt * k2)
         y1 = (2 / 9 * k1 + 1 / 3 * k2 + 4 / 9 * k3) * dt + y0
         carry = (i+1, t1, dt, y1)
         return (carry, y1)
@@ -127,36 +133,42 @@ class LatentODE(eqx.Module):
     def euler_step_fn(self, carry):
         (i, t0, dt, y0) = carry
         t1 = t0 + dt
-        dy = dt * self.func(t1, y0, args=None)
+        dy = dt * self.func(t0, y0, args=None)
         y1 = y0 + dy
         carry = (i+1, t1, dt, y1)
         return (carry, y1)
 
-    # Decoder of the VAE
-    def _sample(self, ts, latent):
-        dt0 = 0.4  # selected as a reasonable choice for this problem
-        y0 = self.latent_to_hidden(latent)
-        t0 = ts[0]
-        carry = (0, t0, dt0, y0)
+    def _integrate(self, ts, y0):
+        """States at every prescribed observation time, including the initial state.
 
-        def step_fn(carry, input=None):
-            del input
-            return self.ralston_step_fn(carry)
-
+        ts must be strictly increasing; intervals need not be uniform.
+        """
+        if ts.ndim != 1 or len(ts) < 2:
+            raise ValueError("ts must contain at least two observation times")
         if self.diffrax_solver:
             sol = diffrax.diffeqsolve(
                 diffrax.ODETerm(self.func),
-                diffrax.Bosh3(),
-                ts[0],
-                ts[-1],
-                dt0,
-                y0,
+                diffrax.Euler() if self.solver == "euler" else diffrax.Bosh3(),
+                t0=ts[0], t1=ts[-1], dt0=None, y0=y0,
+                stepsize_controller=diffrax.StepTo(ts=ts),
                 saveat=diffrax.SaveAt(ts=ts),
+                adjoint=diffrax.RecursiveCheckpointAdjoint(),
+                max_steps=len(ts) - 1,
             )
-            ys = sol.ys
-        else:
-            _, ys = jax.lax.scan(step_fn, carry, xs=None,
-                                 length=len(ts), unroll=self.unroll)
+            return sol.ys
+
+        def step(y, interval):
+            t, dt = interval
+            fn = self.euler_step_fn if self.solver == "euler" else self.ralston_step_fn
+            _, next_y = fn((0, t, dt, y))
+            return next_y, next_y
+
+        _, ys = jax.lax.scan(step, y0, (ts[:-1], jnp.diff(ts)), unroll=self.unroll)
+        return jnp.concatenate([y0[None, :], ys], axis=0)
+
+    # Decoder of the VAE
+    def _sample(self, ts, latent):
+        ys = self._integrate(ts, self.latent_to_hidden(latent))
         return jax.vmap(self.hidden_to_data)(ys)
 
     @staticmethod
@@ -228,6 +240,26 @@ def dataloader(arrays, batch_size, *, key):
             end = start + batch_size
 
 
+def synchronize(tree):
+    for leaf in jax.tree_util.tree_leaves(tree):
+        if hasattr(leaf, "block_until_ready"):
+            leaf.block_until_ready()
+
+
+@eqx.filter_value_and_grad
+def batch_loss(model, ts, ys, key):
+    keys = jrandom.split(key, ts.shape[0])
+    return jnp.mean(jax.vmap(model.train)(ts, ys, key=keys))
+
+
+@eqx.filter_jit
+def make_step(model, opt_state, ts, ys, key, optim):
+    value, grads = batch_loss(model, ts, ys, key)
+    updates, opt_state = optim.update(grads, opt_state)
+    model = eqx.apply_updates(model, updates)
+    return value, model, opt_state, jrandom.split(key, 1)[0]
+
+
 def train(args):
     key = jrandom.PRNGKey(args.seed)
     data_key, model_key, loader_key, train_key, sample_key = jrandom.split(
@@ -243,23 +275,9 @@ def train(args):
         depth=args.depth,
         key=model_key,
         diffrax_solver=args.diffrax_solver,
-        unroll=args.unroll
+        unroll=args.unroll,
+        solver=args.solver
     )
-
-    @eqx.filter_value_and_grad
-    def loss(model, ts_i, ys_i, key_i):
-        batch_size, _ = ts_i.shape
-        key_i = jrandom.split(key_i, batch_size)
-        loss = jax.vmap(model.train)(ts_i, ys_i, key=key_i)
-        return jnp.mean(loss)
-
-    @eqx.filter_jit
-    def make_step(model, opt_state, ts_i, ys_i, key_i):
-        value, grads = loss(model, ts_i, ys_i, key_i)
-        key_i = jrandom.split(key_i, 1)[0]
-        updates, opt_state = optim.update(grads, opt_state)
-        model = eqx.apply_updates(model, updates)
-        return value, model, opt_state, key_i
 
     optim = optax.adam(args.lr)
     opt_state = optim.init(eqx.filter(model, eqx.is_inexact_array))
@@ -270,24 +288,33 @@ def train(args):
         if ((args.num_iters - 1) % args.save_every) != 0:
             num_plots += 1
         fig, axs = plt.subplots(1, num_plots, figsize=(num_plots * 8, 8))
+        axs = np.atleast_1d(axs)
         axs[0].set_ylabel("x")
         axs = iter(axs)
 
-    start_ts = time.time()
+    synchronize((ts, ys, model, opt_state))
+    first_step_seconds = None
+    subsequent_seconds = 0.0
+    losses = []
     for step, (ts_i, ys_i) in zip(
         range(args.num_iters), dataloader(
             (ts, ys), args.batch_size, key=loader_key)
     ):
-        cal_start = time.time()
+        synchronize((model, opt_state, ts_i, ys_i, train_key))
+        cal_start = time.perf_counter()
         value, model, opt_state, train_key = make_step(
-            model, opt_state, ts_i, ys_i, train_key
+            model, opt_state, ts_i, ys_i, train_key, optim
         )
+        synchronize((value, model, opt_state, train_key))
+        elapsed = time.perf_counter() - cal_start
         if step == 0:
-            compile_ts = time.time()
+            first_step_seconds = elapsed
+        else:
+            subsequent_seconds += elapsed
+        losses.append(float(value))
         if (step % args.print_every) == 0 or step == args.num_iters - 1:
-            cal_end = time.time()
             print(
-                f"Step: {step}, Loss: {value}, Computation time: {cal_end - cal_start}")
+                f"Step: {step}, Loss: {value}, Computation time: {elapsed}")
         
         if args.plot:
             if (step % args.save_every) == 0 or step == args.num_iters - 1:
@@ -306,12 +333,20 @@ def train(args):
         plt.savefig("latent_ode.png")
         plt.show()
 
+    result = dict(config=vars(args), backend=jax.default_backend(),
+                  devices=[str(d) for d in jax.devices()],
+                  first_step_seconds=first_step_seconds,
+                  subsequent_seconds=subsequent_seconds,
+                  subsequent_steps=args.num_iters - 1,
+                  total_seconds=first_step_seconds + subsequent_seconds,
+                  losses=losses)
     if args.print_time_use:
-        compile_time = compile_ts - start_ts
-        run_time = time.time() - compile_ts
-        print("unroll, compile_time, run_time, total_time")
-        print(
-            f"unroll: {args.unroll}, compiel_time: {compile_time}, run_time: {run_time}, total_time: {compile_time + run_time }")
+        print(json.dumps(result))
+    if args.output:
+        path = Path(args.output)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(result, indent=2, allow_nan=False))
+    return result
 
 
 def main():
@@ -333,7 +368,11 @@ def main():
     parser.add_argument('--diffrax-solver', action='store_true')
     parser.add_argument('--print-time-use', action='store_true')
 
+    parser.add_argument('--solver', choices=['euler', 'ralston'], default='ralston')
+    parser.add_argument('--output')
     args = parser.parse_args()
+    if min(args.num_iters, args.batch_size, args.dataset_size, args.unroll, args.print_every, args.save_every) < 1 or args.num_timesteps < 2:
+        parser.error("Positive counts and at least two observation times are required")
 
     train(args)
 
