@@ -1,12 +1,12 @@
-export CUDA_VISIBLE_DEVICES=0
-
-unrolls=(1 5 10 20 50 100)
-indexs=(1 2 3)
-
-for unroll in "${unrolls[@]}"; do
-    for index in "${indexs[@]}"; do
-        python -u neural_ode.py --unroll "$unroll" --num-iters=1000 --num-timesteps=100 --print-time-use > logs/node_ralston_unroll="$unroll"_"$index".log 2>&1 &
-        wait
-    done
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+solver=${1:-euler}
+output_dir=${2:-results}
+python_bin=${PYTHON:-python}
+mkdir -p "$output_dir"
+for rep in 1 2 3; do
+    "$python_bin" neural_ode.py --solver "$solver" --diffrax-solver --output "$output_dir/${solver}-A${rep}.json"
+    "$python_bin" neural_ode.py --solver "$solver" --unroll 1 --output "$output_dir/${solver}-B${rep}.json"
+    "$python_bin" neural_ode.py --solver "$solver" --unroll 2 --output "$output_dir/${solver}-C${rep}.json"
 done
-
