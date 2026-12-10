@@ -335,6 +335,11 @@ def train(args):
 
     result = dict(config=vars(args), backend=jax.default_backend(),
                   devices=[str(d) for d in jax.devices()],
+                  dtype=str(ys.dtype), observations=args.num_timesteps,
+                  integration_updates=args.num_timesteps - 1,
+                  implementation='diffrax' if args.diffrax_solver else 'gadus',
+                  actual_unroll=None if args.diffrax_solver else args.unroll,
+                  first_loss=losses[0], final_loss=losses[-1],
                   first_step_seconds=first_step_seconds,
                   subsequent_seconds=subsequent_seconds,
                   subsequent_steps=args.num_iters - 1,
