@@ -1,40 +1,108 @@
-# NODE: aligned Euler and third-order Ralston
+# Neural ODE (NODE)
 
-The GADUS and Diffrax branches share the observation grid, initialization, data, optimizer and training budget.
-`--solver euler` uses Euler in both branches; `--solver ralston` uses three-stage Ralston in GADUS and Diffrax Bosh3.
-Bosh3 shares the third-order main update, but has additional error-estimation/FSAL and adjoint machinery.
+This benchmark measures how unrolling the **ODE integration loop** affects Neural ODE training time. The first iteration includes both compilation and execution.
+
+The benchmark has two implementations: JAX and PyTorch.
+Both implementations learn a two-dimensional vector field on `[0, 10]`. `VectorField` is a `2 → 64 → 64 → 2` MLP with Softplus hidden activations by default. `NeuralODE` integrates it and returns the initial state and all subsequent observations. Each training update computes trajectory MSE, backpropagates and applies AdaBelief.
+
+## Quick Start
+
+Run from `neural-ode/` with one GPU selected in the appropriate framework environment. Both training scripts time training by default.
+
+### JAX
 
 ```bash
-# Run inside neural-ode; choose an available GPU or use an allocated Slurm GPU.
-export CUDA_VISIBLE_DEVICES=0
-export XLA_PYTHON_CLIENT_PREALLOCATE=false JAX_PLATFORM_NAME=gpu
-python neural_ode.py --solver euler --unroll 1 --output results/euler-B.json
-python neural_ode.py --solver euler --diffrax-solver --output results/euler-A.json
-python neural_ode.py --solver ralston --unroll 2 --output results/ralston-C.json
-# Three independent processes per A/B/C; C is fixed k=2, NOT autotuned:
-bash run.sh ralston results/ralston
+# JAX: time 1000 training iterations.
+python jax_neural_ode.py --solver euler --unroll 4 --num-iters 1000 --output results/jax-euler-k4.json
+
+# JAX: verify Euler and Ralston against Diffrax.
+python jax_verify_node.py --output-dir results/verify
 ```
 
-Default configuration: FP32, MLP width64/depth2/Softplus, 2D state, dataset256/batch32/seed5678, 200 observation points on [0,10], 199 updates, AdaBelief lr0.003, 1000 training updates.
-`--length` is a floating-point fraction of observations, default1.
-`batch_size` must be smaller than `dataset_size`.
-`--unroll` is a positive integer passed to scan.
-Both branches return the initial state and all corresponding observation states.
-Diffrax uses StepTo(ts), SaveAt(ts), RecursiveCheckpointAdjoint, max_steps=N-1.
+### PyTorch
 
-Data generation (Tsit5) and precomputed batches are outside timing.
-The first training step includes compilation AND execution.
-Subsequent N-1 steps are measured directly, with all returned arrays synchronized at timing boundaries.
-There is no extrapolation or progress output inside this timed loop.
-`--print-time-use` and `--print-every` remain accepted for command compatibility; JSON results are always printed, and progress logging is intentionally disabled.
-Large iteration budgets need memory for precomputed batches and loss scalars.
+```
+# PyTorch: time 1000 training iterations.
+python torch_neural_ode.py --solver euler --unroll 4 --num-iters 1000 --output results/torch-euler-k4.json
 
-`verify_node.py` checks numerical consistency between GADUS and Diffrax, compares unroll factors, and tests time-grid alignment.
-It also compares training updates against archived implementations, so it currently requires paths to the Euler and Ralston reference source files.
-It is a GPU correctness check, not a performance benchmark.
+# PyTorch: verify two compiled training iterations against eager execution.
+python torch_verify_node.py --solver euler --unroll 4
 
-V100 FP32 checks at the default model/data sizes (200 observations, 199 integration updates) passed the numerical tolerances atol=1e-5 and rtol=1e-4.
-Comparing Diffrax with GADUS k=1, maximum absolute trajectory differences were 7.45e-9 for Euler and 5.72e-6 for the third-order method; loss differences were 0 and 1.91e-6, respectively.
-Gradient relative L2 differences were 2.15e-7 and 1.92e-7, and the maximum parameter difference after one optimizer update was 7.45e-9 for both methods.
-Comparing GADUS k=1 with k=2, maximum trajectory differences were 2.86e-6 for Euler and 0 for the third-order method; both passed the same tolerances.
-Separate three-update regressions matched the archived implementations; these checks do not establish identical parameters across solvers over 1000 training updates.
+# PyTorch: count GPU kernel launches in the fourth training iteration.
+python torch_profile_node.py --solver euler --unroll 4
+```
+
+## JAX and PyTorch entry points
+
+| Task | JAX | PyTorch |
+| --- | --- | --- |
+| Train and time one model | `jax_neural_ode.py` uses Equinox, Optax and JAX `scan`, with an optional Diffrax baseline. | `torch_neural_ode.py` uses PyTorch `scan` with manually unrolled blocks and compiles the full training iteration with Inductor. |
+| Check correctness | `jax_verify_node.py` compares GADUS with Diffrax. | `torch_verify_node.py` compares compiled and eager execution. |
+| Profile GPU kernels | N/A | `torch_profile_node.py` counts kernel launches by name during the fourth training iteration. |
+| Run batch experiments | `jax_run.sh` supports `search` and `compare`. | `torch_run.sh` supports `search`, `smoke` and `profile`. |
+
+### Batch modes
+
+Set `CUDA_VISIBLE_DEVICES` to one GPU and use a new output directory for each command. Run each script in its framework environment:
+
+- **`search` (both frameworks):** Benchmark `k=1,2,4,5,8,10,16,20,199` three times each in separate processes (27 runs per solver). Compare `total_seconds` across factors for the same training budget.
+- **`compare` (JAX):** Time Diffrax (A), GADUS `k=1` (B) and GADUS `k=2` (C) three times each (9 runs per solver). This measures performance, not numerical agreement.
+- **`smoke` (PyTorch):** Check two compiled training iterations against eager execution at `k=4`.
+- **`profile` (PyTorch):** Count GPU kernel launches during the fourth training iteration for each search factor after three warm-up iterations.
+
+```bash
+bash jax_run.sh search results/jax-search euler
+bash torch_run.sh search results/torch-search euler
+bash jax_run.sh compare results/jax-compare ralston
+bash torch_run.sh smoke results/torch-smoke euler
+bash torch_run.sh profile results/torch-profile euler
+```
+
+Each run writes a log and a JSON file, e.g. `search-k4-r1.log` and `search-k4-r1.json`. Set `NODE_SEED`, `NODE_LR` or `PYTHON` to override the defaults. `NODE_NUM_ITERS` sets the training budget for `search` and `compare`.
+
+## Shared training parameters
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--solver` | `euler` | `euler` evaluates the network once per integration step; third-order `ralston` evaluates it three times. |
+| `--unroll` | `1` | Number of integration steps per unrolled block, not network evaluations or optimizer updates. Use a positive integer; PyTorch requires `k < num_timesteps`. |
+| `--num-timesteps` | `200` | Observation points including the initial state, so the full trajectory has **199 integration steps**. |
+| `--num-iters` | `1000` | Number of **optimizer updates** in a timed training run. |
+| `--dataset-size` | `256` | Number of generated trajectories. |
+| `--batch-size` | `32` | Trajectories per update; must be positive and smaller than the dataset. |
+| `--width-size` | `64` | Units per hidden layer. |
+| `--depth` | `2` | Number of hidden layers. |
+| `--lr` | `0.003` | AdaBelief learning rate. |
+| `--seed` | `5678` | Seed for model initialization, data generation and batch order within each framework. |
+| `--output` | unset | Also save the printed JSON result to this path. |
+
+Both training scripts report `framework`, `solver`, `unroll`, `num_timesteps`, `integration_steps`, `num_iters` and the model and data settings at the top level. `num_timesteps` counts the observations actually used. Diffrax reports `unroll: null`.
+
+`total_seconds` is the sum of `first_iteration_seconds` and `subsequent_seconds` for the remaining `subsequent_iterations`. `first_loss` and `final_loss` are the batch losses used for the first and last optimizer updates, before each update. PyTorch's `initial_batch_loss_after_training` separately evaluates the first batch after training. Legacy fields remain available for existing analysis scripts.
+
+For example, `--solver ralston --num-timesteps 200 --unroll 4` still takes 199 integration steps per trajectory. PyTorch runs 49 blocks of four steps and a three-step remainder. Changing `--unroll` does not change the observation grid or training budget.
+
+## Verification
+
+Both checks run independently of the timing benchmarks. Neither requires a previous training run or compares JAX and PyTorch directly.
+
+### JAX
+
+```bash
+python jax_verify_node.py --output-dir results/verify
+```
+
+For both Euler and Ralston, the script first generates a Diffrax reference (A), then compares GADUS `k=1` (B) with A and GADUS `k=2` (C) with B. It checks trajectories, loss, gradients and updated parameters, then tests a time-dependent vector field on a nonuniform grid. The output directory contains trajectories (`.npz`), error reports (`.json`) and a `PASS` file after all requested checks succeed.
+
+For an additional three-iteration regression test, pass `--euler-reference` or `--ralston-reference` with the corresponding archived Python source file, not a Diffrax result file.
+
+### PyTorch
+
+```bash
+python torch_verify_node.py --solver euler --unroll 4 --output results/verify/torch-euler-k4.json
+python torch_verify_node.py --solver ralston --unroll 4 --output results/verify/torch-ralston-k4.json
+```
+
+Each command checks one solver and unroll factor. For two training iterations, the script uses the same batch and starting parameters for the eager reference and compiled `scan`. It compares loss, updated parameters and both AdaBelief moment estimates (`atol=1e-5`, `rtol=1e-4`). A successful run prints `"passed": true`; `--output` also saves the result as JSON.
+
+In a separate cross-framework check, we also compared the trajectories predicted by the PyTorch implementation against reference trajectories generated by Diffrax.

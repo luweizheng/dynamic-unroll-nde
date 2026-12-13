@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import matplotlib.pyplot as plt
 
 import jax
 import jax.nn as jnn
@@ -19,12 +18,11 @@ import equinox as eqx  # https://github.com/patrick-kidger/equinox
 import optax  # https://github.com/deepmind/optax
 
 
-_one_third = 1 / 3
-_two_thirds = 2 / 3
-_one_sixth = 1 / 6
+STATE_DIM = 2
+TIME_SPAN = (0.0, 10.0)
 
 
-class Func(eqx.Module):
+class VectorField(eqx.Module):
     mlp: eqx.nn.MLP
 
     def __init__(self, data_size, width_size, depth, key, **kwargs):
@@ -43,20 +41,14 @@ class Func(eqx.Module):
 
 
 class NeuralODE(eqx.Module):
-    func: Func
-    hidden_size: int
-    width_size: int
-    depth: int
+    func: VectorField
     unroll: int
     diffrax_solver: bool
     solver: str
 
     def __init__(self, data_size, width_size, depth, key, diffrax_solver=False, unroll=1, solver="euler", **kwargs):
         super().__init__(**kwargs)
-        self.hidden_size = data_size
-        self.width_size = width_size
-        self.depth = depth
-        self.func = Func(data_size, width_size, depth, key=key)
+        self.func = VectorField(data_size, width_size, depth, key=key)
         self.diffrax_solver = diffrax_solver
         if solver not in ("euler", "ralston"):
             raise ValueError("solver must be euler or ralston")
@@ -85,7 +77,7 @@ class NeuralODE(eqx.Module):
         k2 = self.func(t0 + half_dt, y0 + half_dt * k1, args=None)
         k3 = self.func(t0 + half_dt, y0 + half_dt * k2)
         k4 = self.func(t1, y0 + dt * k3, args=None)
-        y1 = (k1 + 2 * (k2 + k3) + k4) * dt * _one_sixth + y0
+        y1 = (k1 + 2 * (k2 + k3) + k4) * dt * (1 / 6) + y0
         carry = (i+1, t1, dt, y1)
         return (carry, y1)
 
@@ -93,9 +85,8 @@ class NeuralODE(eqx.Module):
         (i, t0, dt, y0) = carry
         t1 = t0 + dt
         k1 = self.func(t0, y0, args=None)
-        k2 = self.func(t0 + dt * _one_third, y0 +
-                       dt * k1 * _one_third, args=None)
-        k3 = self.func(t0 + dt * _two_thirds, y0 + dt * (k2 - k1 * _one_third))
+        k2 = self.func(t0 + dt * (1 / 3), y0 + dt * k1 * (1 / 3), args=None)
+        k3 = self.func(t0 + dt * (2 / 3), y0 + dt * (k2 - k1 * (1 / 3)))
         k4 = self.func(t1, y0 + dt * (k1 - k2 + k3), args=None)
         y1 = (k1 + 3 * (k2 + k3) + k4) * dt * 0.125 + y0
         carry = (i+1, t1, dt, y1)
@@ -138,8 +129,8 @@ class NeuralODE(eqx.Module):
         return jnp.concatenate([y0[None, :], ys], axis=0)
 
 
-def _get_data(ts, *, key):
-    y0 = jrandom.uniform(key, (2,), minval=-0.6, maxval=1)
+def _get_random_data(ts, *, key):
+    y0 = jrandom.uniform(key, (STATE_DIM,), minval=-0.6, maxval=1)
 
     def f(t, y, args):
         x = y / (1 + y)
@@ -155,10 +146,10 @@ def _get_data(ts, *, key):
     return ys
 
 
-def get_data(dataset_size, num_timesteps, *, key):
-    ts = jnp.linspace(0, 10, num_timesteps)
+def get_random_data(dataset_size, num_timesteps, *, key):
+    ts = jnp.linspace(*TIME_SPAN, num_timesteps)
     key = jrandom.split(key, dataset_size)
-    ys = jax.vmap(lambda key: _get_data(ts, key=key))(key)
+    ys = jax.vmap(lambda key: _get_random_data(ts, key=key))(key)
     return ts, ys
 
 
@@ -200,18 +191,11 @@ def synchronize(tree):
 
 
 def train(args):
-    # Keep the historical batching rule (end < dataset_size) for comparability.
-    if args.dataset_size <= args.batch_size or args.batch_size < 1:
-        raise ValueError("historical dataloader requires 0 < batch_size < dataset_size")
-    if args.num_iters < 1 or args.num_timesteps < 2 or not 0 < args.length <= 1:
-        raise ValueError("require num_iters >= 1, num_timesteps >= 2, 0 < length <= 1")
     n_observations = int(args.num_timesteps * args.length)
-    if n_observations < 2:
-        raise ValueError("length must retain at least two observations")
     data_key, model_key, loader_key = jrandom.split(jrandom.PRNGKey(args.seed), 3)
-    ts, ys = get_data(args.dataset_size, args.num_timesteps, key=data_key)
+    ts, ys = get_random_data(args.dataset_size, args.num_timesteps, key=data_key)
     ts, ys = ts[:n_observations], ys[:, :n_observations]
-    model = NeuralODE(ys.shape[-1], args.width_size, args.depth, key=model_key,
+    model = NeuralODE(STATE_DIM, args.width_size, args.depth, key=model_key,
                       diffrax_solver=args.diffrax_solver, unroll=args.unroll,
                       solver=args.solver)
     optim = optax.adabelief(args.lr)
@@ -232,10 +216,16 @@ def train(args):
         loss, model, state = make_step(ts, batch, model, optim, state)
         losses.append(loss)
     synchronize((losses, model, state))
-    subsequent_seconds = time.perf_counter() - start
+    subsequent_seconds = time.perf_counter() - start if losses else 0.0
     if not np.isfinite(first_loss) or not np.isfinite(np.asarray(losses)).all():
         raise FloatingPointError("non-finite training loss")
+    unroll = None if args.diffrax_solver else model.unroll
     result = dict(
+        framework="jax", unroll=unroll, num_iters=args.num_iters,
+        num_timesteps=len(ts), integration_steps=len(ts) - 1,
+        dataset_size=args.dataset_size, batch_size=args.batch_size,
+        width_size=args.width_size, depth=args.depth, seed=args.seed, lr=args.lr,
+        first_iteration_seconds=first_seconds, subsequent_iterations=args.num_iters - 1,
         config=vars(args), backend=jax.default_backend(),
         devices=[str(d) for d in jax.devices()], python=sys.executable,
         versions=dict(jax=jax.__version__, jaxlib=jaxlib.__version__,
@@ -243,7 +233,7 @@ def train(args):
         dtype=str(ys.dtype), solver=("Bosh3" if args.solver == "ralston" else "Euler")
         if args.diffrax_solver else args.solver,
         implementation="diffrax" if args.diffrax_solver else "gadus",
-        actual_unroll=None if args.diffrax_solver else model.unroll,
+        actual_unroll=unroll,
         observations=len(ts), integration_updates=len(ts)-1,
         first_time=float(ts[0]), last_time=float(ts[-1]),
         first_step_seconds=first_seconds, subsequent_steps=args.num_iters-1,
@@ -257,22 +247,13 @@ def train(args):
         output = Path(args.output)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, indent=2) + "\n")
-    if args.plot:
-        model_y = model(ts, ys[0, 0])
-        for i in range(ys.shape[-1]):
-            plt.plot(ts, ys[0, :, i], color="dodgerblue")
-            plt.plot(ts, model_y[:, i], color="crimson")
-        plt.savefig("neural_ode_" + args.solver + ".png")
-        plt.show()
     return result
 
 
-def main():
-
+def parse_args(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('--batch-size', type=int, default=32)
     parser.add_argument('--lr', type=float, default=3e-3)
-    # hidden_size == dataset_size
     parser.add_argument('--dataset-size', type=int, default=256)
     parser.add_argument('--width-size', type=int, default=64)
     parser.add_argument('--depth', type=int, default=2)
@@ -281,16 +262,30 @@ def main():
     parser.add_argument('--num-iters', type=int, default=1000)
     parser.add_argument('--unroll', type=int, default=1)
     parser.add_argument('--seed', type=int, default=5678)
-    parser.add_argument('--print-every', type=int, default=200)
-    parser.add_argument('--plot', action='store_true')
     parser.add_argument('--diffrax-solver', action='store_true')
-    parser.add_argument('--print-time-use', action='store_true')
-
     parser.add_argument('--solver', choices=['euler', 'ralston'], default='euler')
     parser.add_argument('--output', default=None, help='write measured results as JSON')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if not np.isfinite(args.lr) or args.lr <= 0:
+        parser.error('--lr must be finite and positive')
+    if args.num_iters < 1:
+        parser.error('--num-iters must be positive')
+    if args.width_size < 1 or args.depth < 0:
+        parser.error('require width-size > 0 and depth >= 0')
+    if not 0 < args.batch_size < args.dataset_size:
+        parser.error('require 0 < batch-size < dataset-size')
+    if not 0 < args.length <= 1:
+        parser.error('require 0 < length <= 1')
+    observations = int(args.num_timesteps * args.length)
+    if observations < 2:
+        parser.error('--num-timesteps and --length must retain at least two observations')
+    if not 1 <= args.unroll < observations:
+        parser.error('require 1 <= unroll < retained observation count')
+    return args
 
-    train(args)
+
+def main():
+    train(parse_args())
 
 
 if __name__ == '__main__':
