@@ -31,7 +31,8 @@ You can configure parameters in `*.py` or in `run.sh`, details are displayed in 
 
 * `high-dim-pde`: Go to dir `high-dim-pde` and execute `sh run.sh`
 
-* `latent-ode`, `neural-cde`, `neural-ode`: In each dir, execute `bash run.sh`, since bash script is used. 
+* `latent-ode`, `neural-cde`: In each directory, execute `bash run.sh`.
+* `neural-ode`: See the [JAX and PyTorch NODE guide](neural-ode/README.md) for training, verification, unroll experiments and CLI options.
 
 * `unroll_predict_examples`: Provide a examples of predicting `unroll` with trained model under a specific structure of Neural ODE
 
