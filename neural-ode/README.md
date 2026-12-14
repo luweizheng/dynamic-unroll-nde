@@ -78,7 +78,7 @@ Each run writes a log and a JSON file, e.g. `search-k4-r1.log` and `search-k4-r1
 
 Both training scripts report `framework`, `solver`, `unroll`, `num_timesteps`, `integration_steps`, `num_iters` and the model and data settings at the top level. `num_timesteps` counts the observations actually used. Diffrax reports `unroll: null`.
 
-`total_seconds` is the sum of `first_iteration_seconds` and `subsequent_seconds` for the remaining `subsequent_iterations`. `first_loss` and `final_loss` are the batch losses used for the first and last optimizer updates, before each update. PyTorch's `initial_batch_loss_after_training` separately evaluates the first batch after training. Legacy fields remain available for existing analysis scripts.
+`total_seconds` is the sum of `first_iteration_seconds` and `subsequent_seconds` for the remaining `subsequent_iterations`. `first_loss` and `final_loss` are the batch losses used for the first and last optimizer updates, before each update. PyTorch's `initial_batch_loss_after_training` separately evaluates the first batch after training. Both implementations check model parameters and optimizer state for finite values after timing.
 
 For example, `--solver ralston --num-timesteps 200 --unroll 4` still takes 199 integration steps per trajectory. PyTorch runs 49 blocks of four steps and a three-step remainder. Changing `--unroll` does not change the observation grid or training budget.
 
