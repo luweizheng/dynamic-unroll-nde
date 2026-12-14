@@ -204,7 +204,7 @@ def solve_eager(model, initial, steps):
 def train(args):
     model, dt, targets, indices = load_workload(args)
     batches = [targets[idx] for idx in indices.unbind()]
-    train_step, _, _ = make_train_step(model, dt, args.lr)
+    train_step, means, variances = make_train_step(model, dt, args.lr)
     torch.cuda.synchronize()
     start = time.perf_counter()
     losses = [train_step(batches[0], 1)]
@@ -220,22 +220,20 @@ def train(args):
         subsequent = time.perf_counter() - start
     if not torch.isfinite(torch.stack(losses)).all().item():
         raise FloatingPointError('Non-finite training loss')
+    if not all(torch.isfinite(value).all() for value in (*model.parameters(), *means, *variances)):
+        raise FloatingPointError('Non-finite final state')
     with torch.no_grad():
         probe = solve_eager(model, batches[0][:, 0].contiguous(), dt)
-    first_loss = losses[0].item()
-    integration_steps = args.num_timesteps - 1
-    subsequent_iterations = len(losses) - 1
     return dict(
-        num_timesteps=args.num_timesteps, integration_steps=integration_steps,
-        first_iteration_seconds=first, subsequent_iterations=subsequent_iterations,
-        first_loss=first_loss, final_loss=losses[-1].item(),
-        solver=args.solver, matmul_precision=torch.get_float32_matmul_precision(), k=args.unroll,
+        workload='node', optimizer='adabelief', implementation='gadus',
+        num_timesteps=args.num_timesteps, integration_steps=args.num_timesteps - 1,
+        first_iteration_seconds=first, subsequent_iterations=len(losses) - 1,
+        first_loss=losses[0].item(), final_loss=losses[-1].item(), final_state_finite=True,
+        solver=args.solver, matmul_precision=torch.get_float32_matmul_precision(),
         data_source='torch',
         dataset_size=args.dataset_size, batch_size=args.batch_size, observations=args.num_timesteps,
         width_size=args.width_size, depth=args.depth,
-        integration_updates=integration_steps,
-        first_seconds=first, subsequent_steps=subsequent_iterations, subsequent_seconds=subsequent,
-        total_seconds=first + subsequent, updates=len(losses), initial_batch_loss=first_loss,
+        subsequent_seconds=subsequent, total_seconds=first + subsequent,
         initial_batch_loss_after_training=(probe - batches[0]).square().mean().item(),
     )
 

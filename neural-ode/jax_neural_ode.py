@@ -219,9 +219,12 @@ def train(args):
     subsequent_seconds = time.perf_counter() - start if losses else 0.0
     if not np.isfinite(first_loss) or not np.isfinite(np.asarray(losses)).all():
         raise FloatingPointError("non-finite training loss")
+    arrays = jtu.tree_leaves(eqx.filter((model, state), eqx.is_array))
+    if not all(np.isfinite(np.asarray(leaf)).all() for leaf in arrays):
+        raise FloatingPointError("non-finite final state")
     unroll = None if args.diffrax_solver else model.unroll
     result = dict(
-        framework="jax", unroll=unroll, num_iters=args.num_iters,
+        workload="node", framework="jax", optimizer="adabelief", unroll=unroll, num_iters=args.num_iters,
         num_timesteps=len(ts), integration_steps=len(ts) - 1,
         dataset_size=args.dataset_size, batch_size=args.batch_size,
         width_size=args.width_size, depth=args.depth, seed=args.seed, lr=args.lr,
@@ -233,13 +236,11 @@ def train(args):
         dtype=str(ys.dtype), solver=("Bosh3" if args.solver == "ralston" else "Euler")
         if args.diffrax_solver else args.solver,
         implementation="diffrax" if args.diffrax_solver else "gadus",
-        actual_unroll=unroll,
-        observations=len(ts), integration_updates=len(ts)-1,
+        observations=len(ts),
         first_time=float(ts[0]), last_time=float(ts[-1]),
-        first_step_seconds=first_seconds, subsequent_steps=args.num_iters-1,
         subsequent_seconds=subsequent_seconds,
         total_seconds=first_seconds+subsequent_seconds,
-        first_loss=first_loss, final_loss=float(loss),
+        first_loss=first_loss, final_loss=float(loss), final_state_finite=True,
         timing="first step includes compilation and execution; synchronized, measured, not extrapolated",
     )
     print(json.dumps(result, indent=2))
