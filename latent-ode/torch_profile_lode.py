@@ -1,0 +1,34 @@
+import json
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import torch
+from torch.profiler import ProfilerActivity, profile
+
+from torch_latent_ode import load_workload, make_train_step, parse_args, write_torch_result
+
+
+def profile_iteration(args):
+    model, batches = load_workload(args)
+    step, _ = make_train_step(model, args.lr)
+    for batch in batches[:-1]:
+        step(batch)
+    torch.cuda.synchronize()
+    with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as trace:
+        step(batches[-1])
+        torch.cuda.synchronize()
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / 'trace.json'
+        trace.export_chrome_trace(str(path))
+        events = json.loads(path.read_text())['traceEvents']
+    kernels = Counter(
+        event['name'] for event in events if event.get('cat') == 'kernel' and event.get('ph') == 'X'
+    )
+    if not kernels:
+        raise RuntimeError('No GPU kernel events captured')
+    write_torch_result(args, dict(iteration=len(batches), kernels=sum(kernels.values()), by_name=kernels))
+
+
+if __name__ == '__main__':
+    profile_iteration(parse_args('torch', fixed_iters=4))
