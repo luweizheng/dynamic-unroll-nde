@@ -32,7 +32,7 @@ python torch_verify_node.py --solver euler --unroll 4
 python torch_profile_node.py --solver euler --unroll 4
 ```
 
-## JAX and PyTorch entry points
+## Scripts & Entry Points
 
 | Task | JAX | PyTorch |
 | --- | --- | --- |
