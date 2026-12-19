@@ -14,6 +14,9 @@ python jax_fbsde.py --unroll 4 --num-iters 1000 --output results/jax-k4.json
 
 # JAX: verify FBSDE trajectories, losses, gradients and Adam updates against an independent Python loop.
 python jax_verify_fbsde.py --scale small --output-dir results/verify-jax
+
+# JAX: count GPU kernels in the fourth training iteration with Nsight Systems.
+python jax_profile_fbsde.py --unroll 4 --output results/profile-jax.json
 ```
 
 ### PyTorch
@@ -35,8 +38,8 @@ python torch_profile_fbsde.py --unroll 4 --output results/profile-torch.json
 | --- | --- | --- |
 | Train and time one model | `jax_fbsde.py`: `jax.lax.scan`, spatial VJP and JIT-compiled training with Optax Adam. | `torch_fbsde.py`: manually unrolled `scan` blocks, Inductor-compiled loss and gradients, and eager `torch.optim.Adam`. |
 | Check correctness | `jax_verify_fbsde.py`: compares GADUS with an independent Python loop. | `torch_verify_fbsde.py`: compares compiled and eager execution. |
-| Profile GPU kernels | — | `torch_profile_fbsde.py`: counts kernel launches in the fourth training iteration after three warm-up iterations. |
-| Run batch experiments | `jax_run.sh`: `search`, `smoke` | `torch_run.sh`: `search`, `smoke`, `profile` |
+| Profile GPU kernels | `jax_profile_fbsde.py`: Nsight Systems CUDA kernel activity. | `torch_profile_fbsde.py`: PyTorch profiler CUDA kernel events. |
+| Run batch experiments | `jax_run.sh`: `search`, `smoke`, `profile` | `torch_run.sh`: `search`, `smoke`, `profile` |
 
 `fbsde_common.py` defines shared training options, problem sizes and JSON fields.
 
@@ -46,13 +49,14 @@ Set `CUDA_VISIBLE_DEVICES` to one GPU and use a new output directory for each co
 
 - **`search` (both frameworks):** Benchmark `k=1,2,4,5,8,10,16,20,100` three times each in separate processes (27 runs per framework). Compare `total_seconds` across factors for the same training budget. With the default 100 integration steps, `k=100` fully unrolls the loop and can be expensive to compile.
 - **`smoke` (both frameworks):** Check trajectories, losses and three Adam updates on a small seven-step problem at `k=1,2`. JAX uses an independent Python loop as the reference; PyTorch uses eager execution.
-- **`profile` (PyTorch):** Count GPU kernel launches during the fourth training iteration for each search factor after three warm-up iterations.
+- **`profile` (both frameworks):** Count GPU kernel executions during the fourth training iteration after three warm-ups, once per search factor. Include the Adam update but exclude Brownian sampling, memory transfers and host API calls. For JAX, put `nsys` on PATH or set `NSYS` to its executable. Use separate unprofiled runs for timings.
 
 ```bash
 bash jax_run.sh search results/jax-search
 bash torch_run.sh search results/torch-search
 bash jax_run.sh smoke results/jax-smoke
 bash torch_run.sh smoke results/torch-smoke
+bash jax_run.sh profile results/jax-profile
 bash torch_run.sh profile results/torch-profile
 ```
 
