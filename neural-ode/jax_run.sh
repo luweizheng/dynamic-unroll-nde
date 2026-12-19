@@ -32,9 +32,7 @@ run_one() {
 
 for repeat in 1 2 3; do
     if [[ $phase == compare ]]; then
-        run_one "${solver}-A$repeat" --diffrax-solver
-        run_one "${solver}-B$repeat" --unroll 1
-        run_one "${solver}-C$repeat" --unroll 2
+        run_one "${solver}-diffrax-r$repeat" --diffrax-solver
     else
         for factor in "${factors[@]}"; do
             run_one "search-k$factor-r$repeat" --unroll "$factor"

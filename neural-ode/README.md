@@ -46,7 +46,7 @@ python torch_profile_node.py --solver euler --unroll 4
 Set `CUDA_VISIBLE_DEVICES` to one GPU and use a new output directory for each command. Run each script in its framework environment:
 
 - **`search` (both frameworks):** Benchmark `k=1,2,4,5,8,10,16,20,199` three times each in separate processes (27 runs per solver). Compare `total_seconds` across factors for the same training budget.
-- **`compare` (JAX):** Time Diffrax (A), GADUS `k=1` (B) and GADUS `k=2` (C) three times each (9 runs per solver). This measures performance, not numerical agreement.
+- **`compare` (JAX):** Time only Diffrax in three independent processes per solver (e.g. `euler-diffrax-r1.json`). Compare mean `total_seconds` with the lowest per-factor mean from a matching JAX `search` on the same GPU, solver, seed, model configuration and training budget.
 - **`smoke` (PyTorch):** Check two compiled training iterations against eager execution at `k=4`.
 - **`profile` (PyTorch):** Count GPU kernel launches during the fourth training iteration for each search factor after three warm-up iterations.
 
