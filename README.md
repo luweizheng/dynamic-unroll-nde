@@ -19,10 +19,6 @@ Code was run using python 3.10.4
 
 * `synthetic`: Create synthetic data
 
-* `unroll_predict_examples`: Examples for predicting unroll with trained model
-
-* `unroll_test`: Test the effect of `unroll` size on time consumption under different struture of Neural Networks
-
 * `simluated_annealing.py`: Our implementation for simluated annealing
 
 ## Run Code
@@ -33,13 +29,3 @@ You can configure parameters in `*.py` or in `run.sh`, details are displayed in 
 
 * `latent-ode`, `neural-cde`: See the [LODE](latent-ode/README.md) and [NCDE](neural-cde/README.md) guides for JAX and PyTorch. Each workload can be copied and run independently.
 * `neural-ode`: See the [JAX and PyTorch NODE guide](neural-ode/README.md) for training, verification, unroll experiments and CLI options.
-
-* `unroll_predict_examples`: Provide a examples of predicting `unroll` with trained model under a specific structure of Neural ODE
-
-* `unroll_test`: You can change diffrent structure of NN in `run.sh` to see the effect of `unroll` size
-
-
-
-
-
-
