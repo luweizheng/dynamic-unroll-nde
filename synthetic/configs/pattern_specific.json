@@ -1,0 +1,20 @@
+{
+  "problems": [
+    {"pattern": "ode", "dim": 4, "batch": 32, "steps": 159, "width": 64},
+    {"pattern": "ode", "dim": 4, "batch": 32, "steps": 159, "width": 64, "solver": "ralston"},
+    {"pattern": "ode", "dim": 12, "batch": 128, "steps": 23, "width": 32},
+    {"pattern": "ode", "dim": 12, "batch": 128, "steps": 23, "width": 32, "solver": "ralston"},
+    {"pattern": "controlled", "dim": 12, "batch": 32, "steps": 79, "width": 96, "readout": "terminal"},
+    {"pattern": "dense", "dim": 64, "batch": 64, "steps": 80, "depth": 3, "width": 64},
+    {"pattern": "coupled", "dim": 64, "batch": 64, "steps": 80, "depth": 3, "width": 64},
+    {"pattern": "diagonal", "dim": 12, "batch": 32, "steps": 79, "width": 96, "readout": "terminal"},
+    {"pattern": "additive", "dim": 8, "batch": 64, "steps": 128, "width": 48},
+    {"pattern": "ode", "dim": 8, "batch": 64, "steps": 128, "width": 48, "solver": "ralston"},
+    {"pattern": "dense", "dim": 32, "batch": 128, "steps": 96, "width": 96, "channels": 4},
+    {"pattern": "coupled", "dim": 32, "batch": 128, "steps": 96, "width": 96},
+    {"pattern": "controlled", "dim": 24, "batch": 64, "steps": 101, "width": 128, "readout": "terminal"},
+    {"pattern": "diagonal", "dim": 24, "batch": 64, "steps": 101, "width": 128},
+    {"pattern": "ode", "dim": 8, "batch": 256, "steps": 21, "width": 24},
+    {"pattern": "ode", "dim": 8, "batch": 256, "steps": 21, "width": 24, "solver": "ralston"}
+  ]
+}

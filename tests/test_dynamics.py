@@ -7,6 +7,7 @@ import tempfile
 
 import numpy as np
 
+from synthetic.audit import batch_folders
 from synthetic.collect import jobs, main
 from synthetic.design import design
 from synthetic.dynamics import Problem, dynamics
@@ -17,6 +18,20 @@ PILOT = Path(__file__).parent / 'fixtures' / 'pilot.json'
 
 
 class SyntheticTest(unittest.TestCase):
+    def test_audit_batch_folders(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            fit = root / 'jax-fit', root / 'torch-fit'
+            pilot = root / 'jax-pilot', root / 'torch-pilot'
+            self.assertEqual(batch_folders(root, 'timing'), fit)
+            for path in pilot:
+                path.mkdir()
+            self.assertEqual(batch_folders(root, 'timing'), pilot)
+            for path in fit:
+                path.mkdir()
+                self.assertEqual(batch_folders(root, 'timing'), fit)
+            self.assertEqual(batch_folders(root, 'verify'), (root / 'jax-check', root / 'torch-check'))
+
     def test_dry_run(self):
         plan = CONFIGS / 'verify.json'
         with tempfile.TemporaryDirectory() as folder:
@@ -33,14 +48,30 @@ class SyntheticTest(unittest.TestCase):
                 self.assertEqual(command[2], 'torch')
                 self.assertIn('--verify', command)
 
-    def test_transfer_split(self):
-        def samples(name):
-            return jobs(json.loads((CONFIGS / f'{name}.json').read_text()))
+    def test_workload_configurations(self):
+        shared = json.loads((CONFIGS / 'shared.json').read_text())
+        specific = json.loads((CONFIGS / 'pattern_specific.json').read_text())['problems']
+        self.assertEqual(len(shared['templates']), 8)
+        self.assertEqual(len(shared['profiles']), 4)
+        self.assertEqual(len(specific), 16)
+        problems = design()['problems']
+        self.assertEqual(problems[:16], specific)
+        for index, profile in enumerate(shared['profiles']):
+            start = 16 + index * 8
+            for template, problem in zip(shared['templates'], problems[start:start + 8]):
+                self.assertEqual(problem['pattern'], template['pattern'])
+                self.assertEqual(problem['steps'], profile['steps'])
+                if problem['pattern'] in ('dense', 'controlled'):
+                    self.assertEqual(problem['channels'], profile['channels'])
+                else:
+                    self.assertNotIn('channels', problem)
 
-        common, extra, held = map(samples, ('transfer', 'diversity', 'holdout'))
-        self.assertEqual([len(common), len(extra), len(held)], [24, 64, 24])
-        problems = [{row[1] for row in batch} for batch in (common, extra, held)]
-        self.assertEqual(len(set.union(*problems)), 20)
+    def test_holdout_split(self):
+        held = jobs(json.loads((CONFIGS / 'holdout.json').read_text()))
+        training = {row[1] for row in jobs(design())}
+        self.assertEqual(len(held), 24)
+        self.assertEqual(len({row[1] for row in held}), 4)
+        self.assertTrue(training.isdisjoint(row[1] for row in held))
         self.assertEqual({(factor, repeat) for _, _, factor, repeat in held},
                          {(factor, repeat) for factor in (1, 2, 4) for repeat in (1, 2)})
 

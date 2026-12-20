@@ -8,20 +8,14 @@ from .collect import jobs
 
 def design(framework='jax', stability=False):
     configs = Path(__file__).parent / 'configs'
-    problems = []
-    for name in ('transfer', 'diversity'):
-        problems.extend(json.loads((configs / f'{name}.json').read_text())['problems'])
-    templates = [dict(pattern='ode'), dict(pattern='ode', solver='ralston'),
-                 dict(pattern='additive'), dict(pattern='diagonal'), dict(pattern='dense'),
-                 dict(pattern='controlled'), dict(pattern='controlled', readout='terminal'),
-                 dict(pattern='coupled')]
-    profiles = [(4, 16, 1, 32, 199, 2), (16, 64, 2, 64, 100, 4),
-                (32, 128, 4, 128, 21, 8), (100, 64, 3, 16, 99, 4)]
-    for dim, width, depth, batch, steps, channels in profiles:
-        for template in templates:
-            problem = dict(template, dim=dim, width=width, depth=depth, batch=batch, steps=steps)
-            if template['pattern'] in ('dense', 'controlled'):
-                problem['channels'] = channels
+    shared = json.loads((configs / 'shared.json').read_text())
+    # Preserve the workload IDs used in saved measurements and the stability subset.
+    problems = json.loads((configs / 'pattern_specific.json').read_text())['problems']
+    for profile in shared['profiles']:
+        for template in shared['templates']:
+            problem = {**template, **profile}
+            if template['pattern'] not in ('dense', 'controlled'):
+                problem.pop('channels', None)
             problems.append(problem)
     factors = [1, 2, 4, 5, 8, 10, 16, 20]
     if stability:

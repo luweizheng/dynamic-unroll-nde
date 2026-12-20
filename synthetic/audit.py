@@ -88,10 +88,20 @@ def compare(paths, problem, rows):
                 reference_max_abs={row['framework']: max(row['max_abs_errors'].values()) for row in rows})
 
 
+def batch_folders(root, mode):
+    if mode == 'verify':
+        return root / 'jax-check', root / 'torch-check'
+    fit = root / 'jax-fit', root / 'torch-fit'
+    pilot = root / 'jax-pilot', root / 'torch-pilot'
+    # Never combine a partial training run with older pilot data.
+    if not any(path.exists() for path in fit) and all(path.is_dir() for path in pilot):
+        return pilot
+    return fit
+
+
 def audit(root, mode):
-    suffix = 'check' if mode == 'verify' else 'pilot'
     frameworks = ('jax', 'torch')
-    folders = [root / f'{framework}-{suffix}' for framework in frameworks]
+    folders = batch_folders(root, mode)
     plans = [json.loads((folder / 'plan.json').read_text()) for folder in folders]
     if plans[0] != plans[1]:
         raise ValueError('Backends have different plans')
