@@ -1,0 +1,10 @@
+{
+  "mode": "timing", "order_seed": 831, "num_iters": 257, "repeats": 2,
+  "factors": [1, 2, 4],
+  "problems": [
+    {"pattern":"ode", "dim":6, "batch":48, "steps":67, "width":48, "solver":"ralston"},
+    {"pattern":"controlled", "dim":20, "batch":48, "steps":67, "width":80, "channels":5, "readout":"terminal"},
+    {"pattern":"dense", "dim":24, "batch":48, "steps":64, "width":80, "channels":5},
+    {"pattern":"coupled", "dim":24, "batch":48, "steps":64, "width":80}
+  ]
+}

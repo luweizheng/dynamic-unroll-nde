@@ -69,3 +69,6 @@ test.db
 
 unroll_test/.data/
 ode/.data/
+
+# Local synthetic measurements and reports
+/results/

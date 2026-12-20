@@ -1,0 +1,9 @@
+{
+  "mode": "timing", "order_seed": 5678, "num_iters": 33, "repeats": 1, "factors": [1, 4],
+  "problems": [
+    {"pattern": "additive", "steps": 32, "dim": 16, "batch": 32, "width": 64},
+    {"pattern": "diagonal", "steps": 32, "dim": 16, "batch": 32, "width": 64},
+    {"pattern": "dense", "steps": 32, "dim": 16, "batch": 32, "width": 64},
+    {"pattern": "coupled", "steps": 32, "dim": 16, "batch": 32, "width": 64}
+  ]
+}

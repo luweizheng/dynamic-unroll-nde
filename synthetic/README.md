@@ -1,104 +1,95 @@
-# Synthetic cost-model workloads
+# Synthetic NDE workloads
 
-`synthetic_mu_eqx.py` uses a drift MLP and a trainable diffusion matrix whose entries are all initialized to 0.3.
-`synthetic_mu_sigma_eqx.py` uses drift and diffusion MLPs.
-Both implement Euler–Maruyama, with `num_timesteps` actual updates; returned trajectories contain post-update states, excluding the initial state.
-This contract is intentional: the synthetic objective sums those states, rather than comparing observations.
+Generate matched JAX and PyTorch training workloads to measure how the unroll
+factor affects first-iteration and steady-state training time. Run all commands
+from the repository root. Python and NumPy suffice for planning, offline audits
+and unit tests.
 
-Each invocation collects one configuration in a fresh process.
-Use `collect.py` to drive a sweep with independent processes.
+## Computational patterns
 
-Run the following commands from the repository root:
+Each integration step reads a state and an input, then returns the next state
+and an optional output. The same network weights are reused across steps.
+The six patterns give eight templates because the ODE has two solvers and
+the controlled equation has two readouts.
 
-```bash
-cd synthetic
-python synthetic_mu_eqx.py --batch_size 32 --hidden_size 16 --noise_size 16 \
-  --width_size 64 --depth 3 --num_timesteps 100 --num_iters 1000 --unroll 2 \
-  --output results/mu-k2.json
-python synthetic_mu_sigma_eqx.py --batch_size 32 --hidden_size 16 --noise_size 16 \
-  --mu_width_size 64 --sigma_width_size 64 --mu_depth 3 --sigma_depth 3 \
-  --num_timesteps 100 --num_iters 1000 --unroll 2 --output results/dual-k2.json
-```
+| Pattern | Computation |
+| --- | --- |
+| `ode` | Deterministic update with Euler or third-order Ralston |
+| `additive` | Drift MLP with additive Brownian noise |
+| `diagonal` | Separate drift and diffusion MLPs with element-wise noise |
+| `dense` | Learned diffusion matrix applied to a vector of Brownian increments |
+| `controlled` | Matrix field applied to control increments, with path or terminal readout |
+| `coupled` | State, value and spatial gradient carried together, with a residual loss |
 
-Training carries both model and Adam state between updates and respects `num_iters`.
-Keys are prepared before timing.
-All GPU outputs are synchronized at timing boundaries; first update includes compilation/execution, while subsequent updates are timed as a block.
-Logging, finite checks and serialization are outside timing.
-Each sample must run in an independent process for cold first-step labels.
+See [dynamics.py](dynamics.py) for initialization, updates and objectives.
 
-Output is JSON, schema `synthetic-v2`.
-Labels are `first_step_seconds` and `steady_step_seconds`; `subsequent_seconds`, its step count, and total are retained.
-**Do not append these new labels to historical CSVs or train with the old notebook without adapting the schema.**
-The 16 input features retain the dual-network order: 6 HLO cost features; parameter count (millions), state dimension, depth and four width buckets; batch size, update count, k.
-The single-network sampler counts its depth once; the dual-network sampler sums the depths and width-bucket counts of both MLPs.
-`depth` means the Equinox configured hidden-layer count, not all affine layers including the output.
-HLO features describe one unbatched forward update, not measured GPU counters or backward-pass cost.
+## Workload configurations
 
-`verify_synthetic.py` provides GPU correctness checks for the synthetic workloads.
-Long-run dual-network results can differ across independent processes.
-Collection requires finite results and consistent timing; equal losses across different k values are not an acceptance criterion.
-Detailed diagnostics are retained in the validation report.
-The synthetic loss is not a measure of application accuracy.
+[design.py](design.py) takes eight configurations each from
+[transfer.json](configs/transfer.json) and [diversity.json](configs/diversity.json).
+It adds four size profiles for each of the eight templates. For the resulting
+48 workloads, it measures factors 1, 2, 4, 5, 8, 10, 16 and 20 once each,
+giving 384 tasks per framework on each GPU. Each task runs 65 training iterations.
 
-The samplers have been validated with JAX 0.3.17 and CUDA-enabled jaxlib 0.3.15.
-Feature extraction relies on the legacy XLA APIs in this environment.
+[holdout.json](configs/holdout.json) defines a separate evaluation set of four
+workloads, three factors and two repetitions. Keep these measurements out of
+training. Use [verify.json](configs/verify.json) for numerical checks.
 
-## Configuration-driven collection
-
-`sampling_configs.json` declares workloads, candidate k values, repetitions and shuffle seed.
-The full plan contains 60 workloads × 8 unroll factors × 3 repetitions = 1,440 runs.
-Each repeat uses a deterministic shuffled order.
-Inspect the plan before running:
+## Preview a sampling plan
 
 ```bash
-python collect.py --output-dir /path/to/new-run --gpu GPU-UUID --dry-run
+python -m unittest discover -s tests
+mkdir -p results
+python -m synthetic.design --framework jax --output results/plan.json
+python -m synthetic.collect jax results/plan.json results/jax-pilot --dry-run
+python -m synthetic.collect torch synthetic/configs/verify.json results/torch-check --dry-run
 ```
 
-Optionally select a subset from the same configuration:
+Both frameworks use the same plan. Choose a new plan filename on each run of
+`synthetic.design`. Add `--stability` to generate a smaller repeat experiment.
+A dry run prints one command per task without launching workers or creating
+the output directory. Expect 384 commands for the full plan and seven for
+verification.
+
+## Numerical verification
+
+For measurements, expose one NVIDIA GPU and set `JAX_PYTHON` and `TORCH_PYTHON`
+to Python interpreters in the respective GPU environments. Both need NumPy.
+The JAX worker uses Optax. The PyTorch worker requires `torch.compile` and
+`torch._higher_order_ops.scan`. The recorded training batches used JAX 0.3.17
+and PyTorch 2.14.1+cu126 or 2.15.0+cu132. The root requirements file alone
+does not provide both environments.
 
 ```bash
-python collect.py --output-dir /path/to/new-run --gpu GPU-UUID \
-  --workload-ids mu-small mu_sigma-small --dry-run
+"$JAX_PYTHON" -m synthetic.collect jax synthetic/configs/verify.json results/jax-check --verify
+"$TORCH_PYTHON" -m synthetic.collect torch synthetic/configs/verify.json results/torch-check --verify
+python -m synthetic.audit results --verify-only
 ```
 
-Unknown workload IDs are rejected.
-The selected configuration is recorded in the manifest; resuming with a different selection is rejected.
-Existing pilot and expanded archives retain their original manifests and are merged separately for training, not automatically reused by this collector.
+The worker compares a compiled update with a reference loop. The audit
+compares saved arrays across frameworks and checks directional derivatives.
 
-On an allocated GPU, set `PYTHON` to the validated environment's interpreter and launch in the background (from `synthetic/`):
+## Performance measurement
+
+Run both batches on the same GPU. The audit expects the directory names below.
+Use the full plan generated above for both runs.
 
 ```bash
-export PYTHON=/path/to/jax/environment/bin/python
-RUN=/path/to/new-run
-mkdir -p "$RUN"
-nohup "$PYTHON" -u collect.py \
-  --config sampling_configs.json --output-dir "$RUN" \
-  --python "$PYTHON" --gpu GPU-UUID \
-  > "$RUN/collector.log" 2>&1 < /dev/null &
+"$JAX_PYTHON" -m synthetic.collect jax results/plan.json results/jax-pilot
+"$TORCH_PYTHON" -m synthetic.collect torch results/plan.json results/torch-pilot
+python -m synthetic.audit results > results/report.json
 ```
 
-The runner does not allocate GPUs; obtain an allocation or confirm an authorized idle GPU first.
-`run.sh` forwards arguments to the collector, using `$PYTHON` (default `python`) as its interpreter.
-`--output-dir` and `--gpu` are required.
+Use fresh output directories. To continue an interrupted run, add `--resume`
+with the original plan. To partition work, use `--num-shards N --shard-index I`
+with indices from 0 to N−1. Initialize the output directory with the first
+shard and use `--resume` for subsequent shards.
 
-Reissue the identical command to resume.
-Valid completed samples are skipped; failed, incomplete or corrupted samples are retried in fresh processes.
-Each attempt has a separate log, with exit status and exact command in `runs.jsonl`.
-`status.json` reports progress; `results/` contains accepted JSON samples and `attempts/` retains rejected outputs.
-Acceptance checks require GPU execution, matching configuration, 16 finite features, finite losses and consistent measured timing fields.
-These checks do not compare losses across k values.
+## Output format
 
-`manifest.json` freezes configuration, source hashes, interpreter path/hash, GPU selector and hostname.
-Resume rejects changes to these fields.
-Use a GPU UUID to avoid index ambiguity, keep the environment unchanged, and use a new output directory after software changes.
-Only one collector may write a directory.
-Timeout defaults to 3600 seconds per sample; failures are recorded and the remaining plan continues.
-SIGINT/SIGTERM stops the active process group and leaves results resumable.
-Partial final journal records are archived before recovery.
-No automatic infinite retries occur.
-
-Runner lifecycle tests (no JAX/GPU required; fabricated fixture data):
-
-```bash
-python -m unittest discover -s . -p test_collect.py -v
-```
+Each batch contains a copy of its plan, one JSON record and log per task,
+and NPZ arrays for verification tasks. The collector launches
+[benchmark.py](benchmark.py) as a standalone process for each task.
+The first iteration includes compilation and execution. The steady-state time
+is the mean over the remaining iterations. The audit checks the plan, device,
+source hashes and timing totals before exporting the paired samples.
