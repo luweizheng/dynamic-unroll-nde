@@ -1,0 +1,18 @@
+{
+  "templates": [
+    {"pattern": "ode"},
+    {"pattern": "ode", "solver": "ralston"},
+    {"pattern": "additive"},
+    {"pattern": "diagonal"},
+    {"pattern": "dense"},
+    {"pattern": "controlled"},
+    {"pattern": "controlled", "readout": "terminal"},
+    {"pattern": "coupled"}
+  ],
+  "profiles": [
+    {"dim": 4, "width": 16, "depth": 1, "batch": 32, "steps": 199, "channels": 2},
+    {"dim": 16, "width": 64, "depth": 2, "batch": 64, "steps": 100, "channels": 4},
+    {"dim": 32, "width": 128, "depth": 4, "batch": 128, "steps": 21, "channels": 8},
+    {"dim": 100, "width": 64, "depth": 3, "batch": 16, "steps": 99, "channels": 4}
+  ]
+}

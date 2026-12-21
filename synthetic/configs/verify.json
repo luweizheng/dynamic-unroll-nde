@@ -1,0 +1,12 @@
+{
+  "mode": "verify", "order_seed": 5678, "num_iters": 2, "repeats": 1, "factors": [3],
+  "problems": [
+    {"pattern": "ode", "steps": 7},
+    {"pattern": "ode", "solver": "ralston", "steps": 7},
+    {"pattern": "additive", "steps": 6},
+    {"pattern": "diagonal", "steps": 7},
+    {"pattern": "dense", "steps": 7},
+    {"pattern": "controlled", "readout": "terminal", "steps": 7},
+    {"pattern": "coupled", "steps": 7}
+  ]
+}
