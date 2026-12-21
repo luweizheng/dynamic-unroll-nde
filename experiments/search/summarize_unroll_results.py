@@ -116,7 +116,7 @@ def main(root):
     folders = sorted(path.parent for path in root.glob('*/*/*/*/manifest.json'))
     if not folders:
         raise ValueError('No search manifests found')
-    summaries = {folder: summarize(folder) for folder in folders}
+    summaries = {folder: summarize(folder, root) for folder in folders}
     rows = []
     for folder, summary in summaries.items():
         (folder / 'summary.json').write_text(json.dumps(summary, indent=2, allow_nan=False) + '\n')

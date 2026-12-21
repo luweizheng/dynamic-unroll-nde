@@ -25,7 +25,7 @@ def run(target, framework, index, repeat, *, base=None, budget=None):
     """
     root = Path(__file__).resolve().parents[2]
     if base is None:
-        base = root / 'experiments/cost-model/synthetic-v3' / target / 'unified-48x8'
+        base = root / 'results/models' / target
     folder = base / (framework + '-model')
     manifest = read(folder / 'manifest.json')
     if manifest['framework'] != framework:

@@ -11,7 +11,7 @@ from experiments.search.summarize_unroll_results import summarize
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def measured(root, framework, task, graph, budget, version, gpu):
+def measured(root, framework, task, graph, budget, version, gpu, search_root=None):
     """Validate the sweep configuration and source hashes before summarizing timings.
 
     Some historical runs used archived FBSDE code or JAX launch scripts.
@@ -19,10 +19,10 @@ def measured(root, framework, task, graph, budget, version, gpu):
     """
     workload, solver = task.split('/')
     folder, stem = MODULES[workload]
-    search = root / 'search'
+    search = search_root or root / 'search'
     relative = Path(gpu) / framework / workload / solver
-    if not (search / relative / 'manifest.json').exists():
-        search = ROOT / 'experiments/unroll-search'
+    if search_root is None and not (search / relative / 'manifest.json').exists():
+        search = ROOT / 'results/unroll-search'
     path = search / relative
     plan = json.loads((path / 'manifest.json').read_text())
     if (plan['framework_version'] != version or plan['config']['num_iters'] != budget
@@ -32,11 +32,10 @@ def measured(root, framework, task, graph, budget, version, gpu):
     if graph['source_sha256'] != plan['source_sha256'][f'{framework}_{stem}.py']:
         raise ValueError('Wrong step source')
     for name, digest in plan['source_sha256'].items():
-        source = ROOT / folder / name
-        if name == 'fbsde_common.py' and 'archive' in plan:
-            source = ROOT / 'experiments' / plan['archive'] / name
-        if name == 'jax_run.sh' and hashlib.sha256(source.read_bytes()).hexdigest() != digest:
-            source = ROOT / 'experiments/archive/2026-12-15/pre-diffrax-only' / folder / name
+        # Historical sweeps can pin an older source revision alongside the data.
+        source = path / 'sources' / name
+        if not source.exists():
+            source = ROOT / folder / name
         if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
             raise ValueError(f'Source differs: {source}')
     summary = summarize(path, search)
@@ -75,7 +74,7 @@ def gpu_name(device):
     return {'Tesla V100-PCIE-32GB': 'v100', 'NVIDIA GeForce RTX 4090': 'rtx4090'}[device]
 
 
-def evaluate(root, model, transfer_from=None):
+def evaluate(root, model, transfer_from=None, *, search_root=None, transfer_graphs=None):
     """Evaluate seven workload and solver pairs for one framework on one GPU.
 
     By default, use the predictions saved during training. For cross-GPU
@@ -98,7 +97,7 @@ def evaluate(root, model, transfer_from=None):
         for name, variant in manifest['variants'].items():
             if source['variants'][name]['features'] != variant['features']:
                 raise ValueError('Incompatible feature schema')
-            replay(transfer_from.parent, transfer_from, name, manifest['budget'])
+            replay(transfer_graphs or transfer_from.parent, transfer_from, name, manifest['budget'])
             models = restore(transfer_from, name)
             for task in variant['predictions']:
                 graph = traces[task]
@@ -108,7 +107,7 @@ def evaluate(root, model, transfer_from=None):
     for task, graph in traces.items():
         if '/' not in task:
             continue
-        tasks[task] = measured(root, framework, task, graph, manifest['budget'], version, target)
+        tasks[task] = measured(root, framework, task, graph, manifest['budget'], version, target, search_root)
     if len(tasks) != 7:
         raise ValueError('Incomplete application suite')
     variants = {}
@@ -159,8 +158,11 @@ if __name__ == '__main__':
     parser.add_argument('root', type=Path)
     parser.add_argument('model', type=Path)
     parser.add_argument('--transfer-from', type=Path, help='Frozen model directory on the other GPU')
+    parser.add_argument('--search-root', type=Path, help='Directory of application sweeps')
+    parser.add_argument('--transfer-graphs', type=Path, help='Graph directory of the source platform')
     args = parser.parse_args()
-    result = evaluate(args.root, args.model, args.transfer_from)
+    result = evaluate(args.root, args.model, args.transfer_from, search_root=args.search_root,
+                      transfer_graphs=args.transfer_graphs)
     filename = 'transfer.json' if args.transfer_from else 'evaluation.json'
     (args.model / filename).write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
     for name, variant in result['variants'].items():
