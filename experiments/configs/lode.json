@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "workload": "lode",
+  "order_seed": 5678,
+  "repeats": 3,
+  "solvers": [
+    "euler",
+    "ralston"
+  ],
+  "unrolls": [
+    1,
+    2,
+    4,
+    5,
+    8,
+    10,
+    16,
+    19
+  ],
+  "diffrax_baseline": false,
+  "args": {
+    "batch_size": 256,
+    "lr": 0.01,
+    "dataset_size": 10000,
+    "hidden_size": 16,
+    "width_size": 16,
+    "latent_size": 16,
+    "depth": 2,
+    "num_timesteps": 20,
+    "num_iters": 1000,
+    "seed": 5678
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "workload": "fbsde", "repeats": 3, "order_seed": 5678,
+  "unrolls": [1, 2, 4, 5, 8, 10, 16, 20],
+  "args": {"batch_size": 128, "dim": 100, "width_size": 64, "depth": 3, "num_timesteps": 100, "t0": 0.0, "terminal_time": 1.0, "num_iters": 1000, "lr": 0.001, "seed": 0}
+}
