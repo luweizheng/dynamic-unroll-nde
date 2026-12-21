@@ -23,9 +23,11 @@ Code was run using python 3.10.4
 
 ## Run Code
 
+See the [experiment configurations](experiments/configs/) for the four workloads and the [cost model guide](cost_model/README.md) for training and evaluation.
+
 You can configure parameters in `*.py` or in `run.sh`, details are displayed in each `*.py` file.
 
-* `high-dim-pde`: Go to dir `high-dim-pde` and execute `sh run.sh`
+* `high-dim-pde`: See the [JAX and PyTorch FBSDE guide](high-dim-pde/README.md) for training, verification and unroll experiments.
 
 * `latent-ode`, `neural-cde`: See the [LODE](latent-ode/README.md) and [NCDE](neural-cde/README.md) guides for JAX and PyTorch. Each workload can be copied and run independently.
 * `neural-ode`: See the [JAX and PyTorch NODE guide](neural-ode/README.md) for training, verification, unroll experiments and CLI options.
