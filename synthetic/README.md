@@ -189,6 +189,30 @@ Add `--stability` to generate a smaller repeat experiment with four workloads, t
 | `factors` | 1, 2, 4, 5, 8, 10, 16, 20 | Candidate unroll factors |
 | `problems` | 48 entries | Workloads shared by both frameworks |
 
+### Example plan.json
+
+This excerpt keeps the first two of the 48 workloads and all measurement settings from the generated plan.
+
+```json
+{
+  "mode": "timing",
+  "order_seed": 5678,
+  "num_iters": 65,
+  "repeats": 1,
+  "factors": [1, 2, 4, 5, 8, 10, 16, 20],
+  "problems": [
+    {"pattern": "ode", "dim": 4, "batch": 32, "steps": 159, "width": 64},
+    {"pattern": "ode", "dim": 4, "batch": 32, "steps": 159, "width": 64, "solver": "ralston"}
+  ]
+}
+```
+
+The first workload uses the default Euler solver, and the second uses Ralston with the same dimensions and integration grid.
+The collector pairs each workload in `problems` with every candidate unroll factor in `factors` and runs each pair `repeats` times.
+
+- Example plan — 2 workloads × 8 candidate unroll factors × 1 repeat = 16 tasks per framework.
+- Full plan — 48 workloads × 8 candidate unroll factors × 1 repeat = 384 tasks per framework.
+
 ## Preview measurement tasks
 
 ```bash
@@ -253,10 +277,19 @@ The training audit excludes both holdout directories.
 
 ## Output format
 
+### Directory structure
+
+After collection and auditing, the example commands above produce the following files.
+
 ```text
 results/
 ├── plan.json
 ├── jax-check/
+│   ├── plan.json
+│   ├── p1-ode-k3-r1.json
+│   ├── p1-ode-k3-r1.log
+│   ├── p1-ode-k3-r1.npz
+│   └── ...
 ├── torch-check/
 ├── jax-fit/
 │   ├── plan.json
@@ -264,19 +297,127 @@ results/
 │   ├── p1-ode-k1-r1.log
 │   └── ...
 ├── torch-fit/
+├── jax-holdout/
+├── torch-holdout/
 └── report.json
 ```
 
-Each batch contains a copy of its plan, a JSON record and log per task, and NPZ arrays for verification tasks.
-The filename `p1-ode-k1-r1` identifies the first workload, its pattern, unroll factor 1 and repetition 1.
-The full audit checks source hashes, device consistency and timing totals before writing paired samples to standard output.
-The command above redirects this report to `results/report.json`.
-For historical batches, the audit accepts a complete pair of `jax-pilot/` and `torch-pilot/` directories only when neither fit directory exists.
+The top-level `plan.json` is the training plan shared by JAX and PyTorch.
+Each batch directory contains a copy of the plan used for that batch.
 
-| Timing record field | Meaning |
+| Directory | Purpose | Tasks per framework |
+| --- | --- | ---: |
+| `*-check/` | Numerical verification | 7 |
+| `*-fit/` | Cost model training | 48 workloads × 8 unroll factors = 384 |
+| `*-holdout/` | Independent generalization tests | 24 |
+
+The holdout directories are optional and excluded from the training audit.
+
+### Measurement files
+
+The collector names each task `p{index}-{pattern}-k{factor}-r{repeat}`.
+For example, `p1-ode-k1-r1` identifies the first workload in the plan, the ODE pattern, an unroll factor of 1 and the first repetition.
+The collector assigns workload indices in the order of `problems` before shuffling tasks or dividing them into shards.
+
+| Extension | Contents |
 | --- | --- |
-| `first_iteration_seconds` | First iteration, including compilation and execution |
-| `steady_iteration_seconds` | Mean execution time over the remaining iterations |
-| `total_seconds` | Total measured training time |
-| `source_sha256` | Hashes of the benchmark and dynamics source files |
+| `.json` | Workload configuration, execution environment and measurement results |
+| `.log` | Standard output and standard error from the benchmark process |
+| `.npz` | Arrays for cross-framework numerical comparisons, saved only in verification mode |
+
+### Timing records
+
+The following excerpt shows selected fields from `jax-fit/p1-ode-k1-r1.json` measured on an NVIDIA A800.
+
+```json
+{
+  "mode": "timing",
+  "framework": "jax",
+  "device": "NVIDIA A800-SXM4-80GB",
+  "problem": {
+    "pattern": "ode",
+    "dim": 4,
+    "width": 64,
+    "depth": 2,
+    "batch": 32,
+    "steps": 159,
+    "channels": 3,
+    "solver": "euler",
+    "readout": "path",
+    "seed": 5678
+  },
+  "unroll": 1,
+  "num_iters": 65,
+  "first_iteration_seconds": 1.3334655319340527,
+  "subsequent_iterations": 64,
+  "subsequent_seconds": 1.1432356447912753,
+  "steady_iteration_seconds": 0.017863056949863676,
+  "total_seconds": 2.476701176725328
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `framework` | Deep learning framework |
+| `device` | GPU model |
+| `problem` | Complete workload configuration, including default values |
+| `unroll` | Unroll factor |
 | `features` | Static workload descriptors for this unroll factor |
+| `num_iters` | Total number of training iterations |
+| `first_iteration_seconds` | First iteration time, including compilation and execution |
+| `subsequent_iterations` | Number of iterations after the first |
+| `subsequent_seconds` | Total time for all subsequent iterations |
+| `steady_iteration_seconds` | Mean time per subsequent iteration |
+| `total_seconds` | Total measured training time |
+| `source_sha256` | SHA-256 hashes of `benchmark.py` and `dynamics.py` |
+
+The default plan measures 65 training iterations for each workload and unroll factor.
+The benchmark times the first iteration separately to capture compilation overhead and averages the remaining 64 iterations to estimate steady-state execution time.
+
+$$
+T_{\mathrm{steady}} = \frac{T_{\mathrm{subsequent}}}{64}
+$$
+
+$$
+T_{\mathrm{total}} = T_{\mathrm{first}} + T_{\mathrm{subsequent}}
+$$
+
+In this example, the first iteration took about 1.333 seconds and subsequent iterations averaged 17.86 milliseconds each.
+The two cost models predict $T_{\mathrm{first}}$ and $T_{\mathrm{steady}}$, respectively.
+
+### Audit report
+
+The audit checks numerical consistency across frameworks, validates source hashes and execution environments, and verifies timing totals.
+Redirect its standard output to save the report.
+
+```bash
+python -m synthetic.audit results > results/report.json
+```
+
+The full report contains two arrays, shown here with their entries omitted.
+
+```json
+{
+  "checks": [],
+  "samples": []
+}
+```
+
+| Field | Contents | Entries in the full report |
+| --- | --- | ---: |
+| `checks` | One numerical comparison per matched JAX and PyTorch verification task | 7 |
+| `samples` | One validated timing record per task per framework | 768 |
+
+The full plan produces 48 workloads × 8 unroll factors × 2 frameworks = 768 timing records.
+With `--verify-only`, the report contains only `checks`.
+
+The audit adds four fields to each timing record in `samples`.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Task filename without the extension, shared by both frameworks |
+| `group` | SHA-256 hash of the workload configuration |
+| `repeat` | Repetition index, starting at 1 |
+| `sha256` | SHA-256 hash of the original timing JSON file |
+
+Use `group` to keep all measurements of a workload in the same training or test split across unroll factors, repetitions and frameworks.
