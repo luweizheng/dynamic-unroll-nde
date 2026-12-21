@@ -19,8 +19,6 @@ Code was run using python 3.10.4
 
 * `synthetic`: Create synthetic data
 
-* `simluated_annealing.py`: Our implementation for simluated annealing
-
 ## Run Code
 
 See the [experiment guide](experiments/README.md) to collect application timings and reproduce the paper figures from a local results bundle. The [cost model guide](cost_model/README.md) covers training and online selection.
