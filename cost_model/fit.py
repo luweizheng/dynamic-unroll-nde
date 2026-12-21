@@ -7,7 +7,7 @@ Application graphs supply prediction inputs only.
 Save the regressors and manifest in the output directory. For example,
 run this from the repository root after extracting the JAX graphs:
 
-    python -m cost_model.fit results jax results/jax-model
+    python -m cost_model.fit results/raw/synthetic/a800 jax results/models/a800/jax-model
 """
 
 import argparse

@@ -2,7 +2,7 @@
 
 Each <gpu>/<framework>/<workload>/<solver>/ directory needs a manifest.json
 and the matching results/k<factor>-r<repeat>.json files. Validate every sweep
-before writing its summary.json and the combined summary.csv in the search results directory.
+before writing its summary.json and the combined summary.csv under processed/unroll-search/ for a standard bundle.
 
 Rank factors by mean total training time, including the first update, and
 report speedup relative to k=1. Run this script directly to rebuild the index
@@ -112,17 +112,22 @@ def summarize(folder, root):
     return dict(status=plan['status'], best_k=best['k'], speedup=best['speedup'], results=rows)
 
 
-def main(root):
+def main(root, output_dir=None):
+    # Keep support for standalone sweeps outside a results bundle.
+    if output_dir is None:
+        output_dir = root.parent.parent / 'processed' / root.name if root.parent.name == 'raw' else root
     folders = sorted(path.parent for path in root.glob('*/*/*/*/manifest.json'))
     if not folders:
         raise ValueError('No search manifests found')
     summaries = {folder: summarize(folder, root) for folder in folders}
     rows = []
     for folder, summary in summaries.items():
-        (folder / 'summary.json').write_text(json.dumps(summary, indent=2, allow_nan=False) + '\n')
+        target = output_dir / folder.relative_to(root)
+        target.mkdir(parents=True, exist_ok=True)
+        (target / 'summary.json').write_text(json.dumps(summary, indent=2, allow_nan=False) + '\n')
         rows.extend(summary['results'])
         print(folder.relative_to(root), f"best k={summary['best_k']}, speedup={summary['speedup']:.3f}x")
-    with (root / 'summary.csv').open('w', newline='') as output:
+    with (output_dir / 'summary.csv').open('w', newline='') as output:
         writer = csv.DictWriter(output, fieldnames=list(rows[0]), lineterminator='\n')
         writer.writeheader()
         writer.writerows(rows)
@@ -131,4 +136,6 @@ def main(root):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="Directory containing the GPU search results")
-    main(parser.parse_args().root)
+    parser.add_argument('--output-dir', type=Path, help='Override the summary directory')
+    args = parser.parse_args()
+    main(args.root, args.output_dir)

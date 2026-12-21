@@ -80,7 +80,7 @@ def draw(axis, spec, series):
 
 def render(root):
     output = root / 'figures'
-    with (root / 'kernel-profile/fig3.csv').open() as stream:
+    with (root / 'processed/kernel-profile/fig3.csv').open() as stream:
         records = list(csv.DictReader(stream))
     series = {key: [row for row in records if row['framework'] == key] for key in STYLES}
     for rows in series.values():

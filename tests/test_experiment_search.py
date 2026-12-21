@@ -45,6 +45,22 @@ class SearchTests(unittest.TestCase):
         self.assertIn('checksum mismatch', self.invoke('summarize_unroll_results', self.root, success=False))
         self.assertEqual(index.read_bytes(), expected)
 
+    def test_bundle_separates_inputs_and_summaries(self):
+        raw = self.root / 'raw/unroll-search'
+        output = self.root / 'processed/unroll-search'
+        args = self.args.copy()
+        args[args.index(self.root)] = raw
+        self.invoke('import_unroll_results', *args)
+        sweep = Path('v100/torch/node/euler')
+        self.assertTrue((raw / sweep / 'manifest.json').is_file())
+        self.assertTrue((output / sweep / 'summary.json').is_file())
+        self.assertFalse(list(raw.rglob('summary.*')))
+        before = {p: p.read_bytes() for p in raw.rglob('*') if p.is_file()}
+        (output / 'summary.csv').unlink()
+        self.invoke('summarize_unroll_results', raw)
+        self.assertTrue((output / 'summary.csv').is_file())
+        self.assertEqual(before, {p: p.read_bytes() for p in raw.rglob('*') if p.is_file()})
+
     def test_incomplete_batch_is_not_published(self):
         self.args[-1] = '2'
         self.invoke('import_unroll_results', *self.args, success=False)

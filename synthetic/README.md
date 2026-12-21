@@ -167,15 +167,15 @@ flowchart TD
 ## Generate a sampling plan
 
 Run the tests and generate a single plan for both frameworks from the repository root.
-These steps require Python and NumPy and can run without a GPU.
+These steps require Python and NumPy and can run without a GPU. The examples use a fresh A800 bundle. Replace `a800` throughout for another platform.
 
 ```bash
 python -m unittest discover -s tests
-mkdir -p results
-python -m synthetic.design --output results/plan.json
+mkdir -p results/raw/synthetic/a800 results/processed/synthetic/a800
+python -m synthetic.design --output results/raw/synthetic/a800/plan.json
 ```
 
-The command writes the sampling plan to `results/plan.json`.
+The command writes the sampling plan to `results/raw/synthetic/a800/plan.json`.
 Use the same file for JAX and PyTorch and select the framework when running `synthetic.collect`.
 Choose a new output filename each time because the generator refuses to overwrite existing plans.
 Add `--stability` to generate a smaller repeat experiment with four workloads, three factors and two repetitions.
@@ -216,9 +216,9 @@ The collector pairs each workload in `problems` with every candidate unroll fact
 ## Preview measurement tasks
 
 ```bash
-python -m synthetic.collect jax results/plan.json results/jax-fit --dry-run
-python -m synthetic.collect torch results/plan.json results/torch-fit --dry-run
-python -m synthetic.collect torch synthetic/configs/verify.json results/torch-check --dry-run
+python -m synthetic.collect jax results/raw/synthetic/a800/plan.json results/raw/synthetic/a800/jax-fit --dry-run
+python -m synthetic.collect torch results/raw/synthetic/a800/plan.json results/raw/synthetic/a800/torch-fit --dry-run
+python -m synthetic.collect torch synthetic/configs/verify.json results/raw/synthetic/a800/torch-check --dry-run
 ```
 
 A dry run prints one command per task without launching workers or creating the output directory.
@@ -235,9 +235,9 @@ The recorded training batches used JAX 0.3.17 and PyTorch 2.14.1+cu126 or 2.15.0
 The root requirements file alone does not provide both environments.
 
 ```bash
-"$JAX_PYTHON" -m synthetic.collect jax synthetic/configs/verify.json results/jax-check --verify
-"$TORCH_PYTHON" -m synthetic.collect torch synthetic/configs/verify.json results/torch-check --verify
-python -m synthetic.audit results --verify-only
+"$JAX_PYTHON" -m synthetic.collect jax synthetic/configs/verify.json results/raw/synthetic/a800/jax-check --verify
+"$TORCH_PYTHON" -m synthetic.collect torch synthetic/configs/verify.json results/raw/synthetic/a800/torch-check --verify
+python -m synthetic.audit results/raw/synthetic/a800 --verify-only
 ```
 
 The worker compares a compiled update with a reference loop.
@@ -251,9 +251,9 @@ Complete numerical verification first because the full audit reads both the veri
 Use the full plan generated above for both runs.
 
 ```bash
-"$JAX_PYTHON" -m synthetic.collect jax results/plan.json results/jax-fit
-"$TORCH_PYTHON" -m synthetic.collect torch results/plan.json results/torch-fit
-python -m synthetic.audit results > results/report.json
+"$JAX_PYTHON" -m synthetic.collect jax results/raw/synthetic/a800/plan.json results/raw/synthetic/a800/jax-fit
+"$TORCH_PYTHON" -m synthetic.collect torch results/raw/synthetic/a800/plan.json results/raw/synthetic/a800/torch-fit
+python -m synthetic.audit results/raw/synthetic/a800 > results/processed/synthetic/a800/report.json
 ```
 
 ### Resume and sharding
@@ -268,8 +268,8 @@ Initialize the output directory with the first shard and use `--resume` for subs
 Run the independent holdout plan directly to collect 24 measurements per framework.
 
 ```bash
-"$JAX_PYTHON" -m synthetic.collect jax synthetic/configs/holdout.json results/jax-holdout
-"$TORCH_PYTHON" -m synthetic.collect torch synthetic/configs/holdout.json results/torch-holdout
+"$JAX_PYTHON" -m synthetic.collect jax synthetic/configs/holdout.json results/raw/synthetic/a800/jax-holdout
+"$TORCH_PYTHON" -m synthetic.collect torch synthetic/configs/holdout.json results/raw/synthetic/a800/torch-holdout
 ```
 
 Keep these records separate for generalization tests.
@@ -282,7 +282,7 @@ The training audit excludes both holdout directories.
 After collection and auditing, the example commands above produce the following files.
 
 ```text
-results/
+results/raw/synthetic/a800/
 ├── plan.json
 ├── jax-check/
 │   ├── plan.json
@@ -298,7 +298,9 @@ results/
 │   └── ...
 ├── torch-fit/
 ├── jax-holdout/
-├── torch-holdout/
+└── torch-holdout/
+
+results/processed/synthetic/a800/
 └── report.json
 ```
 
@@ -391,7 +393,7 @@ The audit checks numerical consistency across frameworks, validates source hashe
 Redirect its standard output to save the report.
 
 ```bash
-python -m synthetic.audit results > results/report.json
+python -m synthetic.audit results/raw/synthetic/a800 > results/processed/synthetic/a800/report.json
 ```
 
 The full report contains two arrays, shown here with their entries omitted.

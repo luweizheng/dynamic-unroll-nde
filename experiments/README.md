@@ -5,10 +5,24 @@ Run commands from the repository root. The experiment code lives here. The local
 A Git checkout alone does not include the bundle. The original measurements
 and trained regressors are required to reproduce the reported numbers.
 
+## Results layout
+
+| Directory | Contents |
+| --- | --- |
+| `raw/` | Training runs, sampling plans, source snapshots, captured graphs, profiles and overhead measurements |
+| `processed/` | Per-sweep statistics, evaluation reports, ablations and all figure inputs |
+| `models/` | Fitted XGBoost regressors and their training manifests, grouped by GPU and framework |
+| `figures/` | Generated PDF panels and legend |
+
+The CPU workflow reads `raw/` and `models/` and writes only to `processed/` and
+`figures/`. To redraw the figures on another machine, copy just `processed/`
+and run the two plotting commands below. Keep the same subtree names even
+when using a different bundle root.
+
 ## Rebuild the paper results on CPU
 
-Use a working copy of the bundle. The following command regenerates summaries,
-evaluation reports, ablations and PDF panels in that copy. It leaves the measured
+The following command regenerates summaries,
+evaluation reports, ablations and PDF panels. It leaves the measured
 JSON files and saved regressors intact. It does not launch GPU training.
 
 ```bash
@@ -24,19 +38,19 @@ commands below.
 
 | Paper result | Input under the bundle root | Generated output |
 | --- | --- | --- |
-| Fig. 3 and GPU kernel analysis | `kernel-profile/rtx4090/fbsde/` and measured FBSDE sweeps | `kernel-profile/fig3.csv`, `figures/fig3_*.pdf` |
-| Fig. 6 and Fig. 7(a) | `unroll-search/`, `models/`, `synthetic/` | `analysis/cases.csv`, six GPU/framework panels, legend and regret CDF |
-| Table IV | `diffrax/<gpu>/results/`, application sweeps and JAX selections | `diffrax/<gpu>/summary.json` and three geometric means per GPU on stdout |
-| Fig. 7(b) | `budgets/rtx4090/`, 1,000-iteration sweeps and frozen predictions | `budgets/rtx4090/{measured,budgets,means}.csv`, `figures/budgets.pdf` |
-| Feature and target ablations | Six synthetic batches and the 42 application sweeps | `analysis/summary.csv` with `group=all` |
-| Table V | `online-overhead/raw/` and model manifests | `online-overhead/{cases,summary}.csv` |
+| Fig. 3 and GPU kernel analysis | `raw/kernel-profile/rtx4090/fbsde/` and FBSDE sweeps | `processed/kernel-profile/fig3.csv`, `figures/fig3_*.pdf` |
+| Fig. 6 and Fig. 7(a) | `raw/unroll-search/`, `models/`, `raw/synthetic/` | `processed/analysis/cases.csv`, six panels, legend and regret CDF |
+| Table IV | `raw/diffrax/<gpu>/results/`, JAX sweeps and selections | `processed/diffrax/<gpu>/summary.json` and three geometric means per GPU on stdout |
+| Fig. 7(b) | `raw/budgets/rtx4090/`, 1,000-iteration sweeps and frozen predictions | `processed/budgets/rtx4090/{measured,budgets,means}.csv`, `figures/budgets.pdf` |
+| Feature and target ablations | Six synthetic batches and the 42 application sweeps | `processed/analysis/summary.csv` with `group=all` |
+| Table V | `raw/online-overhead/` and model manifests | `processed/online-overhead/{cases,summary}.csv` |
 
 ### Run individual stages
 
 ```bash
-python -m experiments.search.summarize_unroll_results results/unroll-search
-python -m experiments.evaluation.evaluate results/synthetic/v100 results/models/v100/jax-model --search-root results/unroll-search
-python -m experiments.evaluation.validate_holdout results/synthetic/v100 results/models/v100/jax-model
+python -m experiments.search.summarize_unroll_results results/raw/unroll-search
+python -m experiments.evaluation.evaluate results/raw/synthetic/v100 results/models/v100/jax-model --search-root results/raw/unroll-search
+python -m experiments.evaluation.validate_holdout results/raw/synthetic/v100 results/models/v100/jax-model
 python -m experiments.evaluation.compare_diffrax v100 --root results
 python -m experiments.profiling.summarize_fbsde --root results
 python -m experiments.evaluation.budget --root results
@@ -46,13 +60,16 @@ python -m experiments.figures.motivation --root results
 python -m experiments.figures.performance --root results
 ```
 
-Each platform has a `synthetic/<gpu>/` directory with per-framework fit records,
+Each platform has a `raw/synthetic/<gpu>/` directory with per-framework fit records,
 plans, graph features, holdouts and stability runs. Keep the fit plan and
 timing records together because the training manifest references relative paths.
-`models/<gpu>/` holds the forward traces and the `jax-model/` and `torch-model/`
-directories. Each directory contains the fitted regressors, manifest and reports.
+`models/<gpu>/` holds the `jax-model/` and `torch-model/`
+directories. Each model directory contains the fitted regressors and manifest. Evaluation
+and holdout reports go to `processed/evaluation/<gpu>/<framework>/` by default.
+Use `--output-dir` to change the destination. The full bundle also retains
+historical replay, stability and verification reports where available.
 For transfer evaluation, supply both `--transfer-from results/models/a800/jax-model`
-and `--transfer-graphs results/synthetic/a800` to the V100 example above.
+and `--transfer-graphs results/raw/synthetic/a800` to the V100 example above.
 
 ## Collect new measurements
 
@@ -72,18 +89,22 @@ NODE Euler sweep and import it into a fresh bundle.
 ```bash
 bash neural-ode/jax_run.sh search staging/node-euler euler
 python -m experiments.search.import_unroll_results staging/node-euler \
-  --root new-results/unroll-search --gpu v100 --run-id node-euler-01 \
+  --root new-results/raw/unroll-search --gpu v100 --run-id node-euler-01 \
   --factors 1 2 4 5 8 10 16 20 199 --repeats 3 \
   --sources neural-ode/jax_run.sh neural-ode/jax_neural_ode.py
 ```
 
+For a sweep root under `raw/`, both the importer and the summarizer write
+to `processed/unroll-search/` by default. A standalone directory keeps its
+own summaries unless you specify `--output-dir`.
+
 The importer checks each sample and refuses to replace a populated sweep.
-Each sweep lives at `unroll-search/<gpu>/<framework>/<workload>/<solver>/`.
+Each sweep lives at `raw/unroll-search/<gpu>/<framework>/<workload>/<solver>/`.
 Keep `manifest.json`, `results/k<factor>-r<repeat>.json` and the matching source
 files together. The bundled sweeps include source snapshots under `sources/`.
 Evaluation falls back to repository files when no snapshot is present and
 checks their hashes. Diffrax uses the three JAX application directories
-under `diffrax/<gpu>/sources/` or a supplied `--sources` directory.
+under `raw/diffrax/<gpu>/sources/` or a supplied `--sources` directory.
 
 The paper uses 7 workload/solver pairs on 3 GPUs and 2 frameworks. Full unrolling
 adds the integration length N to the measured grid. LODE has 8 factors because
@@ -111,7 +132,7 @@ bash experiments/evaluation/run_budget.sh torch new-results
 
 The runner measures three repeats of all nine factors at 100 iterations for
 NODE Euler, NODE Ralston and FBSDE Euler–Maruyama. For the published grid,
-`budgets/rtx4090/provenance.csv` identifies the 108 additional measurements
+`raw/budgets/rtx4090/provenance.csv` identifies the 108 additional measurements
 (k=5,8,10,16,20,N) and 54 replacement measurements (k=1,2,4). The earlier
 small-factor trials are excluded. The 1,000-iteration comparison reuses 162
 main-search records. Each of the four bars averages six regrets. The selection
@@ -120,16 +141,16 @@ predicted steady-state cost.
 
 For Table V, run each invocation in a fresh CPU process in the matching
 framework environment on the target host. For example, collect one of the six
-files with the following commands. Use a fresh destination.
+files with the following commands. Use a fresh destination. Forward traces are read from `raw/synthetic/<gpu>/`.
 
 ```bash
-mkdir -p new-results/online-overhead/raw
+mkdir -p new-results/raw/online-overhead
 export CUDA_VISIBLE_DEVICES="" JAX_PLATFORM_NAME=cpu OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 for task in 0 1 2 3 4 5 6; do
   for repeat in {1..10}; do
     python -m experiments.evaluation.online_overhead v100 jax "$task" "$repeat" --base results/models/v100
   done
-done > new-results/online-overhead/raw/v100-jax.jsonl
+done > new-results/raw/online-overhead/v100-jax.jsonl
 ```
 
 The summarizer checks the 420 selections against the corresponding manifests.

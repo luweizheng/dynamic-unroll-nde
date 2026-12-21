@@ -16,7 +16,7 @@ from cost_model.fit import matrix, read, score
 from cost_model.replay import restore
 
 
-def run(target, framework, index, repeat, *, base=None, budget=None):
+def run(target, framework, index, repeat, *, base=None, budget=None, graphs=None):
     """Time one selection for a zero-based application index in the manifest.
 
     The backend records the start and end of tracing in marks. Feature
@@ -26,6 +26,8 @@ def run(target, framework, index, repeat, *, base=None, budget=None):
     root = Path(__file__).resolve().parents[2]
     if base is None:
         base = root / 'results/models' / target
+    if graphs is None and base.parent.name == 'models':
+        graphs = base.parent.parent / 'raw/synthetic' / target
     folder = base / (framework + '-model')
     manifest = read(folder / 'manifest.json')
     if manifest['framework'] != framework:
@@ -57,7 +59,7 @@ def run(target, framework, index, repeat, *, base=None, budget=None):
     end = clock()
     # Check the complete feature matrix before comparing the original selection.
     # A different requested budget may legitimately change the selected factor.
-    archived = read(base / (framework + '-forward.json'))['rows'][task]
+    archived = read((graphs or base) / (framework + '-forward.json'))['rows'][task]
     np.testing.assert_array_equal(inputs, matrix(archived, factors, 'forward'))
     baseline = result if budget == manifest['budget'] else score(models, graph, factors, inputs, manifest['budget'])
     if baseline['selected'] != expected[task]['selected']:
@@ -76,6 +78,7 @@ if __name__ == '__main__':
     parser.add_argument('framework', choices=('jax', 'torch'))
     parser.add_argument('index', type=int, help='Zero-based task index in the model manifest')
     parser.add_argument('repeat', type=int)
-    parser.add_argument('--base', type=Path, help='Directory containing model folders and forward traces')
+    parser.add_argument('--base', type=Path, help='Directory containing model folders')
+    parser.add_argument('--graphs', type=Path, help='Directory containing forward traces')
     parser.add_argument('--budget', type=int, help='Training iteration budget (default: model manifest)')
     print(json.dumps(run(**vars(parser.parse_args()))))
