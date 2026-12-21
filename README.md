@@ -19,8 +19,6 @@ Code was run using python 3.10.4
 
 * `synthetic`: Create synthetic data
 
-* `simluated_annealing.py`: Our implementation for simluated annealing
-
 ## Run Code
 
 See the [experiment configurations](experiments/configs/) for the four workloads and the [cost model guide](cost_model/README.md) for training and evaluation.
