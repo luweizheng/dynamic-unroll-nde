@@ -69,17 +69,9 @@ test.db
 
 ode/.data/
 
-# Local experiment results, historical snapshots and machine launchers
-/results/
-/archive/
-/experiments/runners/
-
-# Local compatibility links for archived jobs and manuscript scripts
-/experiments/.sync
-/experiments/archive
-/experiments/cost-model
-/experiments/diffrax
-/experiments/fig3-motivation-v2
-/experiments/online-autotuning-overhead
-/experiments/unroll-search
-/synthetic/v3
+# Profiling and measurement logs are inputs to experiment validation.
+!/results/**/*.log
+!/experiments/**/*.log
+!/new-results/**/*.log
+!/staging/**/*.log
+!/archive/**/*.log
