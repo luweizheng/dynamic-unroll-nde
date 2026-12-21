@@ -69,28 +69,17 @@ test.db
 
 ode/.data/
 
-# Local experiments; add selected reproducibility artifacts later.
-/experiments/*
-!/experiments/__init__.py
-!/experiments/configs/
-!/experiments/search/
-!/experiments/evaluation/
-!/experiments/README.md
-!/experiments/unroll-search/
-/experiments/unroll-search/**
-!/experiments/unroll-search/**/
-!/experiments/unroll-search/README.md
-!/experiments/unroll-search/*.py
-!/experiments/unroll-search/config*.json
-!/experiments/unroll-search/summary.csv
-!/experiments/unroll-search/*/*/*/*/manifest.json
-!/experiments/unroll-search/*/*/*/*/summary.json
-!/experiments/archive/
-/experiments/archive/**
-!/experiments/archive/**/
-!/experiments/archive/2026-12-13/compatibility/torch215-scan/README.md
-!/experiments/archive/2026-12-13/compatibility/torch215-scan/export_inputs.py
-!/experiments/archive/2026-12-13/compatibility/torch215-scan/runs/4090/inputs.npz
-
-# Local synthetic measurements and reports
+# Local experiment results, historical snapshots and machine launchers
 /results/
+/archive/
+/experiments/runners/
+
+# Local compatibility links for archived jobs and manuscript scripts
+/experiments/.sync
+/experiments/archive
+/experiments/cost-model
+/experiments/diffrax
+/experiments/fig3-motivation-v2
+/experiments/online-autotuning-overhead
+/experiments/unroll-search
+/synthetic/v3

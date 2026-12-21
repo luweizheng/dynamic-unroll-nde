@@ -282,9 +282,10 @@ Replay prints predictions as JSON for every saved feature set and application.
 python -m experiments.evaluation.evaluate results results/jax-model
 ```
 
-Evaluation additionally requires measured application sweeps under `results/search/<gpu>/<framework>/<workload>/<solver>/` or the historical `experiments/unroll-search/` directory.
+Evaluation additionally requires measured application sweeps under `results/search/<gpu>/<framework>/<workload>/<solver>/` or `results/unroll-search/`. Use `--search-root` to specify another sweep directory.
 Each sweep needs its manifest and raw timing records.
-Historical runs can also require matching source snapshots under `experiments/archive/`.
+Historical runs can pin the matching source files in the `sources/` directory of each sweep.
+See the [experiment guide](../experiments/README.md) for the paper bundle layout and commands.
 Evaluation writes `evaluation.json` in the model directory.
 Use `--transfer-from` with a model directory from another GPU to write `transfer.json` instead.
 
