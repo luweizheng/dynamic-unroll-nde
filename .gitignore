@@ -71,6 +71,8 @@ ode/.data/
 
 # Local experiment results, historical snapshots and machine launchers
 /results/
+/new-results/
+/staging/
 /archive/
 /experiments/runners/
 

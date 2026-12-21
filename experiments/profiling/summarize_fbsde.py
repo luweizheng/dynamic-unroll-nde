@@ -92,6 +92,7 @@ def aggregate(framework, profiles, search):
 
 
 def write(path, records):
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('w', newline='') as stream:
         writer = csv.DictWriter(stream, fieldnames=list(records[0]), lineterminator='\n')
         writer.writeheader()
@@ -102,12 +103,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path('results'))
     root = parser.parse_args().root
-    folder = root / 'kernel-profile/rtx4090/fbsde'
-    search = root / 'unroll-search'
+    folder = root / 'raw/kernel-profile/rtx4090/fbsde'
+    search = root / 'raw/unroll-search'
     profiles, records = [], []
     for framework in ('jax', 'torch'):
         rows = profile(folder, framework, search)
         profiles.extend(rows)
         records.extend(aggregate(framework, rows, search))
-    write(folder / 'summary.csv', profiles)
-    write(root / 'kernel-profile/fig3.csv', records)
+    write(root / 'processed/kernel-profile/rtx4090/fbsde/summary.csv', profiles)
+    write(root / 'processed/kernel-profile/fig3.csv', records)

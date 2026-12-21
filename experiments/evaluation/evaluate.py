@@ -11,6 +11,15 @@ from experiments.search.summarize_unroll_results import summarize
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def report_dir(model, output_dir=None):
+    """Route bundled model reports outside the immutable checkpoint directory."""
+    if output_dir is not None:
+        return output_dir
+    if model.parent.parent.name == 'models' and model.name.endswith('-model'):
+        return model.parent.parent.parent / 'processed/evaluation' / model.parent.name / model.name.removesuffix('-model')
+    return model
+
+
 def measured(root, framework, task, graph, budget, version, gpu, search_root=None):
     """Validate the sweep configuration and source hashes before summarizing timings.
 
@@ -19,10 +28,12 @@ def measured(root, framework, task, graph, budget, version, gpu, search_root=Non
     """
     workload, solver = task.split('/')
     folder, stem = MODULES[workload]
+    if search_root is None and root.parent.name == 'synthetic' and root.parent.parent.name == 'raw':
+        search_root = root.parent.parent / 'unroll-search'
     search = search_root or root / 'search'
     relative = Path(gpu) / framework / workload / solver
     if search_root is None and not (search / relative / 'manifest.json').exists():
-        search = ROOT / 'results/unroll-search'
+        search = ROOT / 'results/raw/unroll-search'
     path = search / relative
     plan = json.loads((path / 'manifest.json').read_text())
     if (plan['framework_version'] != version or plan['config']['num_iters'] != budget
@@ -160,11 +171,14 @@ if __name__ == '__main__':
     parser.add_argument('--transfer-from', type=Path, help='Frozen model directory on the other GPU')
     parser.add_argument('--search-root', type=Path, help='Directory of application sweeps')
     parser.add_argument('--transfer-graphs', type=Path, help='Graph directory of the source platform')
+    parser.add_argument('--output-dir', type=Path, help='Directory for evaluation or transfer reports')
     args = parser.parse_args()
     result = evaluate(args.root, args.model, args.transfer_from, search_root=args.search_root,
                       transfer_graphs=args.transfer_graphs)
     filename = 'transfer.json' if args.transfer_from else 'evaluation.json'
-    (args.model / filename).write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
+    output = report_dir(args.model, args.output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    (output / filename).write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
     for name, variant in result['variants'].items():
         print(name, variant['metrics'])
         if not name.startswith('fixed-'):

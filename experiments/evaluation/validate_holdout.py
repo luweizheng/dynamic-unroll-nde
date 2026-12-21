@@ -12,7 +12,7 @@ from cost_model.replay import restore
 from synthetic.audit import check_row
 from synthetic.collect import jobs
 
-from .evaluate import metrics, phase_errors
+from .evaluate import metrics, phase_errors, report_dir
 
 
 def validate(root, model):
@@ -106,8 +106,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
     parser.add_argument('model', type=Path)
+    parser.add_argument('--output-dir', type=Path, help='Directory for the holdout report')
     args = parser.parse_args()
     result = validate(args.root, args.model)
-    (args.model / 'holdout.json').write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
+    output = report_dir(args.model, args.output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    (output / 'holdout.json').write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
     for variant, details in result['variants'].items():
         print(variant, details['metrics'])

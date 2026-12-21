@@ -8,7 +8,7 @@ from statistics import median
 
 
 def run(root):
-    here = root / 'online-overhead'
+    output = root / 'processed/online-overhead'
     metrics = ['graph_ms', 'feature_ms', 'prediction_ms', 'total_ms', 'load_ms']
     cases, summary = [], []
 
@@ -17,7 +17,7 @@ def run(root):
 
     for target in ('rtx4090', 'v100', 'a800'):
         for framework in ('jax', 'torch'):
-            path = here / 'raw' / f'{target}-{framework}.jsonl'
+            path = root / 'raw/online-overhead' / f'{target}-{framework}.jsonl'
             rows = [json.loads(line) for line in path.read_text().splitlines()]
             folder = root / 'models' / target
             meta = json.loads((folder / f'{framework}-model/manifest.json').read_text())
@@ -45,15 +45,16 @@ def run(root):
                 )
             summary.append(dict(target=target, framework=framework, **aggregate(cases[-7:])))
 
+    output.mkdir(parents=True, exist_ok=True)
     for name, data in [('cases', cases), ('summary', summary)]:
-        with (here / (name + '.csv')).open('w', newline='') as f:
+        with (output / (name + '.csv')).open('w', newline='') as f:
             writer = csv.DictWriter(f, fieldnames=data[0].keys())
             writer.writeheader()
             for row in data:
                 writer.writerow({k: round(v, 6) if isinstance(v, float) else v for k, v in row.items()})
     print('Median graph share (%)', median(r['graph_share_pct'] for r in cases))
 
-    training = root / 'analysis/cases.csv'
+    training = root / 'processed/analysis/cases.csv'
     if training.exists():
         with training.open() as f:
             lookup = {

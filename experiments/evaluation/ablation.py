@@ -13,12 +13,12 @@ from synthetic.dynamics import Problem
 
 
 def run(results_root):
-    out = results_root / 'analysis'
+    out = results_root / 'processed/analysis'
     out.mkdir(parents=True, exist_ok=True)
     read = fit.read
     rows = []
     data = defaultdict(dict)
-    with (results_root / 'unroll-search/summary.csv').open() as stream:
+    with (results_root / 'processed/unroll-search/summary.csv').open() as stream:
         for row in csv.DictReader(stream):
             if row['status'] != 'current':
                 continue
@@ -29,7 +29,7 @@ def run(results_root):
             data[key][factor] = float(row['total_mean_seconds'])
     for gpu in ['rtx4090', 'v100', 'a800']:
         for fw in ['jax', 'torch']:
-            root = results_root / 'synthetic' / gpu
+            root = results_root / 'raw/synthetic' / gpu
             model = results_root / 'models' / gpu / (fw + '-model')
 
             meta = read(model / 'manifest.json')
