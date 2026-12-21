@@ -1,4 +1,11 @@
-"""One cold training sample or a separate compiled-versus-loop check per process."""
+"""Run one synthetic NDE workload at a fixed unroll factor on a single GPU.
+
+The collector launches this script in a fresh process for each sample.
+Both backends use the inputs, step function and objective from dynamics.py.
+Timing mode records the first training iteration and the mean of subsequent
+iterations. Verification mode compares one compiled update with a reference
+loop and saves arrays for a separate cross-framework audit.
+"""
 import argparse
 from dataclasses import asdict
 import hashlib
@@ -13,6 +20,7 @@ from dynamics import PATTERNS, Problem, dynamics, objective
 
 
 def loop(problem, step, carry, inputs, stack):
+    """Run the reference loop and stack step outputs only when present."""
     outputs = []
     for index in range(problem.steps):
         carry, output = step(carry, inputs[index])
@@ -22,6 +30,7 @@ def loop(problem, step, carry, inputs, stack):
 
 
 def snapshot(loss, carry, outputs, grads, updated):
+    """Name the arrays from one update consistently across both backends."""
     result = {'loss': loss}
     if outputs is not None:
         result['outputs'] = outputs
@@ -31,6 +40,12 @@ def snapshot(loss, carry, outputs, grads, updated):
 
 
 def measure(count, iteration, synchronize):
+    """Time a complete training run in two synchronized intervals.
+
+    The first interval includes compilation and one training update.
+    Synchronize once after the remaining updates to avoid adding a host
+    synchronization to every steady-state iteration.
+    """
     synchronize()
     start = time.perf_counter()
     first_loss = iteration()
@@ -48,6 +63,11 @@ def measure(count, iteration, synchronize):
 
 
 def run_jax(problem, args):
+    """Compile the scan, gradient computation and Optax update together.
+
+    JAX groups consecutive integration steps using the scan unroll argument.
+    Verification starts both paths from the same parameters and Adam state.
+    """
     import jax
     import jax.numpy as jnp
     import optax
@@ -99,6 +119,11 @@ def run_jax(problem, args):
 
 
 def run_torch(problem, args):
+    """Compile the blocked scan and gradient computation with Inductor.
+
+    Adam runs outside the compiled function but inside each timed iteration.
+    Verification creates separate trainers from the same initial weights.
+    """
     import torch
     from torch._higher_order_ops.scan import scan
 
@@ -121,16 +146,20 @@ def run_torch(problem, args):
         carry = initialize(initial)
 
         def block(current, data):
+            """Advance one full block and return its final carry and outputs."""
             values = []
             for index in range(factor):
                 current, output = step(current, data[index])
                 if output is not None:
                     values.append(output)
+            # Terminal readout still needs a tensor in the scan output slot.
             return current, torch.stack(values) if values else data.new_empty(0)
 
         if reference:
             carry, outputs = loop(problem, step, carry, inputs, torch.stack)
         else:
+            # Scan complete blocks, then advance any remaining steps from
+            # the last block's carry. Preserve time order for the path loss.
             blocks = inputs[:bound].unflatten(0, (-1, factor))
             carry, groups = scan(block, carry, blocks)
             parts = [groups.flatten(0, 1)] if problem.readout == 'path' else []
@@ -175,6 +204,11 @@ def run_torch(problem, args):
 
 
 def verify(args, actual, expected):
+    """Check the compiled snapshot against this backend's reference loop.
+
+    Save the compiled arrays for audit.py and return the maximum absolute
+    error for each array in the JSON record.
+    """
     if actual.keys() != expected.keys():
         raise ValueError('Missing outputs')
     errors = {}
@@ -189,6 +223,7 @@ def verify(args, actual, expected):
 
 
 def main():
+    """Validate one task and write its configuration, source hashes and results."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('framework', choices=('jax', 'torch'))
     parser.add_argument('pattern', choices=PATTERNS)

@@ -6,7 +6,8 @@ from pathlib import Path
 from .collect import jobs
 
 
-def design(framework='jax', stability=False):
+def design(*, stability=False):
+    """Return a sampling plan shared by JAX and PyTorch."""
     configs = Path(__file__).parent / 'configs'
     shared = json.loads((configs / 'shared.json').read_text())
     # Preserve the workload IDs used in saved measurements and the stability subset.
@@ -29,9 +30,8 @@ def design(framework='jax', stability=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--framework', choices=('jax', 'torch'), required=True)
     parser.add_argument('--stability', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     with args.output.open('x') as output:
-        print(json.dumps(design(args.framework, args.stability), indent=2), file=output)
+        print(json.dumps(design(stability=args.stability), indent=2), file=output)

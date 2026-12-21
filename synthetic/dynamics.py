@@ -1,4 +1,13 @@
-"""Backend-independent, batched differentiable step functions and static descriptors."""
+"""Define synthetic NDE workloads shared by JAX and PyTorch.
+
+Problem describes a batch of trajectories and generates reproducible inputs.
+For each of the six computational patterns, dynamics builds an initializer
+and a differentiable step function. The objective uses the full trajectory,
+the terminal state, or residuals and terminal constraints.
+
+benchmark.py runs the integration loop, differentiates the loss and measures
+training time. See README.md for the update equations and tensor shapes.
+"""
 from dataclasses import dataclass
 import math
 
@@ -51,6 +60,11 @@ class Problem:
         return tuple(zip(sizes, sizes[1:]))
 
     def features(self, factor):
+        """Describe the workload and loop structure for one unroll factor.
+
+        Compute parameter counts, state and output sizes, estimated linear
+        operations, full blocks and remaining steps without running the model.
+        """
         if not 1 <= factor <= self.steps:
             raise ValueError('Expected 1 <= unroll <= steps')
         stages = 3 if self.solver == 'ralston' else 1
@@ -71,6 +85,12 @@ class Problem:
                     unroll=factor, blocks=self.steps // factor, remainder=self.steps % factor)
 
     def sample(self):
+        """Return NumPy parameters, initial states and per-step inputs from the seed.
+
+        Inputs have shape (steps, batch, input_dim). Each step receives a time
+        interval for ODEs, a control increment for controlled equations, or a
+        Brownian increment for stochastic equations.
+        """
         rng = np.random.default_rng(self.seed)
         initial = rng.uniform(-0.5, 0.5, (self.batch, self.dim)).astype('float32')
         shape = (self.steps, self.batch, self.input_dim)
@@ -91,6 +111,13 @@ class Problem:
 
 
 def dynamics(problem, params, tanh):
+    """Build initialize(state) and step(carry, increment) for the supplied backend.
+
+    The step returns (next_carry, output). Single-state workloads carry a
+    one-element tuple and emit the updated state for path readout or None for
+    terminal readout. The coupled pattern carries the forward state, scalar
+    value and spatial gradient, and emits a residual for each batch element.
+    """
     split = 2 * (problem.depth + 1)
     drift = params[:split]
     diffusion = params[split:]
@@ -153,6 +180,12 @@ def dynamics(problem, params, tanh):
 
 
 def objective(problem, carry, outputs):
+    """Return the scalar training loss from the final carry and stacked outputs.
+
+    Average squared states over the trajectory or at the terminal step.
+    For the coupled pattern, sum the mean squared step residuals and the
+    terminal errors for the value and its spatial gradient.
+    """
     if problem.pattern == 'coupled':
         state, value, gradient = carry
         target = (state ** 2).mean(-1, keepdims=True)

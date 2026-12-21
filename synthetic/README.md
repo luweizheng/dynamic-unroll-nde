@@ -172,10 +172,11 @@ These steps require Python and NumPy and can run without a GPU.
 ```bash
 python -m unittest discover -s tests
 mkdir -p results
-python -m synthetic.design --framework jax --output results/plan.json
+python -m synthetic.design --output results/plan.json
 ```
 
-The `--framework` argument is required, but both choices produce the same plan.
+The command writes the sampling plan to `results/plan.json`.
+Use the same file for JAX and PyTorch and select the framework when running `synthetic.collect`.
 Choose a new output filename each time because the generator refuses to overwrite existing plans.
 Add `--stability` to generate a smaller repeat experiment with four workloads, three factors and two repetitions.
 

@@ -1,4 +1,12 @@
-"""Generate independent samples, with identical physical configurations across backends."""
+"""Run a sampling plan on one backend, one benchmark process per task.
+
+Use the same plan for JAX and PyTorch with separate output directories.
+The plan selects verification or timing. Each task runs one workload at
+one unroll factor for one repetition and writes its own record and log.
+
+Use --dry-run to preview commands without launching workers or creating
+results. Use --resume to validate completed records and run missing tasks.
+"""
 import argparse
 from dataclasses import asdict
 import json
@@ -14,6 +22,11 @@ from .dynamics import Problem
 
 
 def jobs(plan):
+    """Expand a plan into shuffled (workload ID, problem, factor, repeat) tuples.
+
+    Assign one-based IDs before shuffling so filenames identify the same
+    workloads across backends, execution orders and shards.
+    """
     if type(plan['num_iters']) is not int or plan['num_iters'] < 2:
         raise ValueError('Timing needs a first and at least one subsequent update')
     if any(type(value) is not int for value in [plan['repeats'], *plan['factors']]):
@@ -36,11 +49,17 @@ def jobs(plan):
 
 
 def run_task(command, log_path, target, env):
+    """Run one worker and capture both output streams in its log.
+
+    The command already includes the target path. Alternative runners also
+    receive it separately so they can manage the result file directly.
+    """
     with log_path.open('w') as log:
         subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
 
 
 def main(runner=run_task):
+    """Validate the plan, select this shard and dispatch its tasks."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('framework', choices=('jax', 'torch'))
     parser.add_argument('plan', type=Path)
@@ -71,10 +90,13 @@ def main(runner=run_task):
             args.out.mkdir(parents=True, exist_ok=False)
             (args.out / 'plan.json').write_text(json.dumps(plan, indent=2) + '\n')
     failures = []
+    # Every shard reconstructs the same shuffled list and takes every Nth task.
     for index, problem, factor, repeat in tasks[args.shard_index::args.num_shards]:
         stem = f'p{index}-{problem.pattern}-k{factor}-r{repeat}'
         target = args.out / (stem + '.json')
         if args.resume and target.exists():
+            # A completed verification task needs both the record and the
+            # arrays used later for cross-framework comparisons.
             from .audit import check_row
 
             check_row(json.loads(target.read_text()), problem, factor, plan, args.framework, plan['mode'])
@@ -93,6 +115,7 @@ def main(runner=run_task):
             print(shlex.join(command))
             continue
         print(stem, flush=True)
+        # Isolate compiler caches so earlier tasks cannot warm up later ones.
         with tempfile.TemporaryDirectory() as cache:
             env = dict(os.environ, TORCHINDUCTOR_CACHE_DIR=cache, TRITON_CACHE_DIR=cache + '/triton',
                        JAX_ENABLE_COMPILATION_CACHE='false')

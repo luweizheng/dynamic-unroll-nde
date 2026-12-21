@@ -1,3 +1,5 @@
+from dataclasses import asdict
+import hashlib
 import json
 import shlex
 from pathlib import Path
@@ -7,7 +9,7 @@ import tempfile
 
 import numpy as np
 
-from synthetic.audit import batch_folders
+from synthetic.audit import batch_folders, check_row
 from synthetic.collect import jobs, main
 from synthetic.design import design
 from synthetic.dynamics import Problem, dynamics
@@ -18,6 +20,36 @@ PILOT = Path(__file__).parent / 'fixtures' / 'pilot.json'
 
 
 class SyntheticTest(unittest.TestCase):
+    def test_source_compatibility(self):
+        problem = Problem('ode')
+        hashes = {name: hashlib.sha256((CONFIGS.parent / name).read_bytes()).hexdigest()
+                  for name in ('benchmark.py', 'dynamics.py')}
+        row = dict(schema='synthetic-v3', problem=asdict(problem), unroll=1,
+                   features=problem.features(1), mode='verify', framework='jax',
+                   compiled_optimizer=True, num_iters=1, passed=True, source_sha256=hashes)
+
+        def validate():
+            check_row(row, problem, 1, {}, 'jax', 'verify')
+
+        validate()
+        hashes['benchmark.py'] = '1b7b5a726e7c02214223b261948bc060810a17fa8b557336d1774a1ccf2c5b65'
+        validate()
+        hashes['dynamics.py'] = 'cadfd6545ab7339293e10fcca6da7b656174dc9e5ce069d18fe61012da9c7882'
+        validate()
+        for name in hashes:
+            with patch.dict(hashes, {name: '0' * 64}), self.assertRaisesRegex(ValueError, name):
+                validate()
+
+        read_bytes = Path.read_bytes
+
+        def modified_source(path):
+            if path.name == 'dynamics.py':
+                return b'changed model logic'
+            return read_bytes(path)
+
+        with patch.object(Path, 'read_bytes', modified_source), self.assertRaisesRegex(ValueError, 'dynamics.py'):
+            validate()
+
     def test_audit_batch_folders(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -85,15 +117,16 @@ class SyntheticTest(unittest.TestCase):
                     self.assertEqual('--verify' in invocation.args[0], plan.stem == 'verify')
                 self.assertEqual(json.loads((Path(folder) / 'results/plan.json').read_text()),
                                  json.loads(plan.read_text()))
-        self.assertEqual(design(), design('torch'))
-        self.assertEqual(design()['factors'], [1, 2, 4, 5, 8, 10, 16, 20])
-        for framework in ('jax', 'torch'):
-            configs = jobs(design(framework))
-            self.assertEqual(len(configs), 384)
-            for count in (2, 24):
-                self.assertEqual(len({task for shard in range(count) for task in configs[shard::count]}), 384)
-            self.assertEqual(len({row[1] for row in configs}), 48)
-            self.assertEqual(len(jobs(design(framework, True))), 24)
+
+    def test_sampling_design(self):
+        plan = design()
+        self.assertEqual(plan['factors'], [1, 2, 4, 5, 8, 10, 16, 20])
+        configs = jobs(plan)
+        self.assertEqual(len(configs), 384)
+        for count in (2, 24):
+            self.assertEqual(len({task for shard in range(count) for task in configs[shard::count]}), 384)
+        self.assertEqual(len({row[1] for row in configs}), 48)
+        self.assertEqual(len(jobs(design(stability=True))), 24)
 
     def test_shards_and_resume(self):
         plan = PILOT
