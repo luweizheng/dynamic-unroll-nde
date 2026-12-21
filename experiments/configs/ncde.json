@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "workload": "ncde",
+  "order_seed": 5678,
+  "repeats": 3,
+  "solvers": [
+    "euler",
+    "ralston"
+  ],
+  "unrolls": [
+    1,
+    2,
+    4,
+    5,
+    8,
+    10,
+    16,
+    20
+  ],
+  "diffrax_baseline": false,
+  "args": {
+    "batch_size": 32,
+    "lr": 0.01,
+    "dataset_size": 256,
+    "hidden_size": 16,
+    "width_size": 128,
+    "depth": 2,
+    "num_timesteps": 100,
+    "num_iters": 1000,
+    "seed": 5678
+  }
+}

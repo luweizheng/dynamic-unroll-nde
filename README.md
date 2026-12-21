@@ -13,7 +13,7 @@ Code was run using python 3.10.4
 
 ## Contents
 
-* `cost-model`: Train cost model
+* [Cost models and online autotuning](cost_model/README.md) — Train the models and select an unroll factor for a user-defined JAX or PyTorch step.
 
 * `high-dim-pde`, `latent-ode`, `neural-cde`, `neural-ode`:  Examples with diffrax or dynamic unroll methods
 

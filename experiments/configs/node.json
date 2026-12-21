@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "order_seed": 5678,
+  "repeats": 3,
+  "solvers": [
+    "euler",
+    "ralston"
+  ],
+  "unrolls": [
+    1,
+    2,
+    4,
+    5,
+    8,
+    10,
+    16,
+    20
+  ],
+  "diffrax_baseline": true,
+  "args": {
+    "batch_size": 32,
+    "lr": 0.003,
+    "dataset_size": 256,
+    "width_size": 64,
+    "depth": 2,
+    "length": 1.0,
+    "num_timesteps": 200,
+    "num_iters": 1000,
+    "seed": 5678
+  }
+}
