@@ -194,10 +194,22 @@ The full manifest also stores each feature set's ordered column names, validatio
 
 ## Online unroll factor selection
 
-Load the two forward regressors trained for the target GPU and framework once.
-The model directory must contain `manifest.json`, `forward-first.json` and `forward-steady.json`.
-Selection requires XGBoost, scikit-learn and the chosen framework.
-It does not read archived traces or application timings.
+Pass the output directory from [training](#training-and-cross-validation) to `Autotuner` as `model_dir`, for example `results/jax-model`.
+Training saves the two fitted XGBoost regressors as JSON files and their metadata in `manifest.json`.
+Choose a model trained for your GPU and framework. If you already have a trained model, copy these three files together from the same run.
+
+| File | How the tuner uses it |
+| --- | --- |
+| `manifest.json` | Checks the framework, reads the candidate unroll factors and verifies the feature column order. |
+| `forward-first.json` | Predicts the log time of the first training iteration, including compilation. |
+| `forward-steady.json` | Predicts the log time per integration step in subsequent training iterations. |
+
+`forward` refers to the graph used to build the features. Both models predict costs for training, including the backward pass.
+For a budget of 100 iterations, the tuner counts the first iteration once and adds 99 steady-state iterations for each candidate.
+It returns the factor with the lowest predicted total time.
+
+Create the tuner once and reuse it across calls. Online selection requires XGBoost, scikit-learn and the chosen framework.
+The `both-*` and `loop-*` models are for comparison. You can leave them, the archived graphs and the timing records out of an online deployment.
 
 ### JAX
 

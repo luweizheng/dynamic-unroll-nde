@@ -1,4 +1,12 @@
-"""Select an unroll factor for a user-defined, batched integration step."""
+"""Select an unroll factor for a user-defined JAX or PyTorch step.
+
+Create one Autotuner per framework and target GPU using the model directory
+written by cost_model.fit. Each select call traces one forward step and
+scores all eligible factors for the requested number of training iterations.
+The first iteration includes compilation, so the best factor can change
+with the training budget.
+"""
+
 from pathlib import Path
 
 from .fit import features, matrix, read, score

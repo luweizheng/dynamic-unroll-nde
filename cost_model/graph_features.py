@@ -1,4 +1,13 @@
-"""Trace batched forward and reverse steps on CPU, independently of measured timings."""
+"""Extract graph features from one batched JAX or PyTorch integration step.
+
+The command-line tool traces synthetic and application workloads and writes
+a graph file for cost_model.fit. By default it includes the backward pass
+for comparison. Use --forward-only to reproduce the online feature set.
+
+Autotuner calls step_features directly for a user-defined step, so it
+does not need a saved graph file or timing measurements.
+"""
+
 import argparse
 from collections import Counter
 import hashlib

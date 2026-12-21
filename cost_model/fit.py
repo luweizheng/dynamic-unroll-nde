@@ -1,4 +1,15 @@
-"""Train separate first/steady XGBoost regressors without opening application timings."""
+"""Train XGBoost models that predict training time for each unroll factor.
+
+Match synthetic timings to graph features and hold out one workload per
+cross-validation fold. Refit each model pair on all synthetic workloads.
+Application graphs supply prediction inputs only.
+
+Save the regressors and manifest in the output directory. For example,
+run this from the repository root after extracting the JAX graphs:
+
+    python -m cost_model.fit results jax results/jax-model
+"""
+
 import argparse
 from dataclasses import asdict
 import hashlib

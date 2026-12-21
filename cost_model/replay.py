@@ -1,8 +1,13 @@
-"""Verify saved cost model predictions and rescore workloads at a requested budget.
+"""Check saved application predictions and rescore them at a new training budget.
 
-Replay uses the application graphs saved during feature extraction.
-It requires neither new GPU measurements nor model training.
+Load the application graphs and model pairs, then reproduce every candidate
+time and selected factor at the original budget recorded in the manifest.
+Print predictions for the requested budget as JSON. Replay needs no new
+GPU measurements or retraining.
+
+    python -m cost_model.replay results results/jax-model --budget 100
 """
+
 import argparse
 import json
 from pathlib import Path
