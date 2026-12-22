@@ -1,9 +1,9 @@
 # Reproducing the GADUS experiments
 
-Run commands from the repository root. The experiment code lives here. The local
-`results/` directory contains the measurement bundle and all generated reports.
-A Git checkout alone does not include the bundle. The original measurements
-and trained regressors are required to reproduce the reported numbers.
+Run commands from the repository root. Git includes the experiment code and
+13 selected CSV and JSON files under `results/processed/`. These summaries
+let you redraw all paper figures on CPU. Recomputing the summaries requires
+the original measurements and trained regressors.
 
 ## Results layout
 
@@ -14,14 +14,22 @@ and trained regressors are required to reproduce the reported numbers.
 | `models/` | Fitted XGBoost regressors and their training manifests, grouped by GPU and framework |
 | `figures/` | Generated PDF panels and legend |
 
-The CPU workflow reads `raw/` and `models/` and writes only to `processed/` and
-`figures/`. To redraw the figures on another machine, copy just `processed/`
-and run the two plotting commands below. Keep the same subtree names even
-when using a different bundle root.
+Keep these directory names when using a different bundle root.
+
+## Redraw the figures from a checkout
+
+With Python 3.11 and Matplotlib 3.8.2, run the following commands to write
+the PDF panels and legend to `results/figures/`.
+
+```bash
+python -m experiments.figures.motivation --root results
+python -m experiments.figures.performance --root results
+```
 
 ## Rebuild the paper results on CPU
 
-The following command regenerates summaries,
+Place the measurement bundle in `results/raw/` and the fitted regressors in
+`results/models/`. The following command regenerates summaries,
 evaluation reports, ablations and PDF panels. It leaves the measured
 JSON files and saved regressors intact. It does not launch GPU training.
 
@@ -33,8 +41,7 @@ The argument can be an absolute path to another bundle. Use Python 3.11 with
 NumPy 1.26.3, XGBoost 2.0.3, scikit-learn 1.3.2 and Matplotlib 3.8.2 for the
 tested CPU environment. Keep Python assertions enabled. The ablation step
 refits regressors on synthetic records. The other steps use saved models and
-traces. To redraw figures from existing summaries alone, run the two figures
-commands below.
+traces.
 
 | Paper result | Input under the bundle root | Generated output |
 | --- | --- | --- |

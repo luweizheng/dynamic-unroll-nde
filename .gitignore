@@ -69,9 +69,20 @@ test.db
 
 ode/.data/
 
-# Profiling and measurement logs are inputs to experiment validation.
-!/results/**/*.log
+# Keep experiment input logs visible.
 !/experiments/**/*.log
-!/new-results/**/*.log
-!/staging/**/*.log
-!/archive/**/*.log
+
+# Historical experiments and temporary outputs
+/archive/
+/staging/
+/new-results/
+
+# Measurement bundles, fitted models and rendered figures
+/results/raw/
+/results/models/
+/results/figures/
+
+# Detailed reports. Keep the paper summaries under processed/ visible.
+/results/processed/evaluation/
+/results/processed/synthetic/
+/results/processed/unroll-search/*/
