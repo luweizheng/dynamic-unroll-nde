@@ -11,8 +11,8 @@ No GPU or framework runtime is needed.
 3. Write a JSON report to stdout only after all requested checks pass.
 
 Examples:
-    python -m synthetic.audit results --verify-only
-    python -m synthetic.audit results > results/report.json
+    python -m synthetic.audit results/raw/synthetic/a800 --verify-only
+    python -m synthetic.audit results/raw/synthetic/a800 > results/processed/synthetic/a800/report.json
 """
 import argparse
 from dataclasses import asdict

@@ -12,8 +12,8 @@ from experiments.search.summarize_unroll_results import summarize
 
 
 def compare(gpu, root, sources=None):
-    folder = root / 'diffrax' / gpu / 'results'
-    search = root / 'unroll-search'
+    folder = root / 'raw/diffrax' / gpu / 'results'
+    search = root / 'raw/unroll-search'
     if sources is None:
         sources = folder.parent / 'sources'
     if not sources.is_dir():
@@ -105,5 +105,6 @@ if __name__ == '__main__':
     parser.add_argument('--sources', type=Path, help='Application source snapshot used for Diffrax')
     args = parser.parse_args()
     report = compare(args.gpu, args.root, args.sources)
-    target = args.root / 'diffrax' / args.gpu / 'summary.json'
+    target = args.root / 'processed/diffrax' / args.gpu / 'summary.json'
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')

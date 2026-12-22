@@ -69,28 +69,20 @@ test.db
 
 ode/.data/
 
-# Local experiments; add selected reproducibility artifacts later.
-/experiments/*
-!/experiments/__init__.py
-!/experiments/configs/
-!/experiments/search/
-!/experiments/evaluation/
-!/experiments/README.md
-!/experiments/unroll-search/
-/experiments/unroll-search/**
-!/experiments/unroll-search/**/
-!/experiments/unroll-search/README.md
-!/experiments/unroll-search/*.py
-!/experiments/unroll-search/config*.json
-!/experiments/unroll-search/summary.csv
-!/experiments/unroll-search/*/*/*/*/manifest.json
-!/experiments/unroll-search/*/*/*/*/summary.json
-!/experiments/archive/
-/experiments/archive/**
-!/experiments/archive/**/
-!/experiments/archive/2026-12-13/compatibility/torch215-scan/README.md
-!/experiments/archive/2026-12-13/compatibility/torch215-scan/export_inputs.py
-!/experiments/archive/2026-12-13/compatibility/torch215-scan/runs/4090/inputs.npz
+# Keep experiment input logs visible.
+!/experiments/**/*.log
 
-# Local synthetic measurements and reports
-/results/
+# Historical experiments and temporary outputs
+/archive/
+/staging/
+/new-results/
+
+# Measurement bundles, fitted models and rendered figures
+/results/raw/
+/results/models/
+/results/figures/
+
+# Detailed reports. Keep the paper summaries under processed/ visible.
+/results/processed/evaluation/
+/results/processed/synthetic/
+/results/processed/unroll-search/*/

@@ -142,8 +142,8 @@ The original models used XGBoost 2.0.3 with the scikit-learn interface.
 For PyTorch, replace `jax` with `torch` in the training commands and file names.
 
 ```bash
-python -m cost_model.graph_features jax . results/jax-fit/plan.json results/jax-graph.json
-python -m cost_model.fit results jax results/jax-model
+python -m cost_model.graph_features jax . results/raw/synthetic/a800/jax-fit/plan.json results/raw/synthetic/a800/jax-graph.json
+python -m cost_model.fit results/raw/synthetic/a800 jax results/models/a800/jax-model
 ```
 
 Graph extraction traces the synthetic workloads and the four applications using [their configurations](../experiments/configs/).
@@ -162,9 +162,10 @@ The default scoring budget is 1,000 training iterations, independent of the 65 i
 
 ```text
 results/
-├── jax-fit/
-├── jax-graph.json
-└── jax-model/
+├── raw/synthetic/a800/
+│   ├── jax-fit/
+│   └── jax-graph.json
+└── models/a800/jax-model/
     ├── manifest.json
     ├── forward-first.json
     ├── forward-steady.json
@@ -194,7 +195,7 @@ The full manifest also stores each feature set's ordered column names, validatio
 
 ## Online unroll factor selection
 
-Pass the output directory from [training](#training-and-cross-validation) to `Autotuner` as `model_dir`, for example `results/jax-model`.
+Pass the output directory from [training](#training-and-cross-validation) to `Autotuner` as `model_dir`, for example `results/models/a800/jax-model`.
 Training saves the two fitted XGBoost regressors as JSON files and their metadata in `manifest.json`.
 Choose a model trained for your GPU and framework. If you already have a trained model, copy these three files together from the same run.
 
@@ -217,7 +218,7 @@ The `both-*` and `loop-*` models are for comparison. You can leave them, the arc
 import jax.numpy as jnp
 from cost_model.online import Autotuner
 
-tuner = Autotuner(framework="jax", model_dir="results/jax-model")
+tuner = Autotuner(framework="jax", model_dir="results/models/a800/jax-model")
 weights = jnp.eye(4) * 0.1
 
 def step(state, dt):
@@ -240,7 +241,7 @@ k = tuner.select(
 import torch
 from cost_model.online import Autotuner
 
-tuner = Autotuner(framework="torch", model_dir="results/torch-model")
+tuner = Autotuner(framework="torch", model_dir="results/models/a800/torch-model")
 weights = torch.eye(4) * 0.1
 
 def step(state, dt):
@@ -269,7 +270,7 @@ Apply the returned factor in your solver, for example as `unroll=k` in `jax.lax.
 ## Prediction replay
 
 ```bash
-python -m cost_model.replay results results/jax-model --budget 100
+python -m cost_model.replay results/raw/synthetic/a800 results/models/a800/jax-model --budget 100
 ```
 
 Replay verifies the saved predictions at the original training iteration budget before scoring candidates at the requested budget.
@@ -279,13 +280,14 @@ Replay prints predictions as JSON for every saved feature set and application.
 ## Evaluation
 
 ```bash
-python -m experiments.evaluation.evaluate results results/jax-model
+python -m experiments.evaluation.evaluate results/raw/synthetic/a800 results/models/a800/jax-model
 ```
 
-Evaluation additionally requires measured application sweeps under `results/search/<gpu>/<framework>/<workload>/<solver>/` or the historical `experiments/unroll-search/` directory.
+Evaluation additionally requires measured application sweeps under `results/raw/unroll-search/<gpu>/<framework>/<workload>/<solver>/`. Use `--search-root` to specify another sweep directory.
 Each sweep needs its manifest and raw timing records.
-Historical runs can also require matching source snapshots under `experiments/archive/`.
-Evaluation writes `evaluation.json` in the model directory.
+Historical runs can pin the matching source files in the `sources/` directory of each sweep.
+See the [experiment guide](../experiments/README.md) for the paper bundle layout and commands.
+For the example above, evaluation writes `results/processed/evaluation/a800/jax/evaluation.json`.
 Use `--transfer-from` with a model directory from another GPU to write `transfer.json` instead.
 
 For each of the seven workload and solver pairs, let $T(k)$ denote the measured mean total training time and $\hat{k}$ the selected factor.
@@ -302,8 +304,8 @@ The report expresses regrets and prediction errors as fractions, so 0.05 means 5
 ## Online autotuning overhead
 
 ```bash
-python -m cost_model.graph_features jax . results/jax-fit/plan.json results/jax-forward.json --forward-only
-python -m experiments.evaluation.online_overhead a800 jax 0 1 --base results --budget 1000
+python -m cost_model.graph_features jax . results/raw/synthetic/a800/jax-fit/plan.json results/raw/synthetic/a800/jax-forward.json --forward-only
+python -m experiments.evaluation.online_overhead a800 jax 0 1 --base results/models/a800 --budget 1000
 ```
 
 The positional arguments specify the GPU label, framework, zero-based application index in the manifest and repetition number.

@@ -5,7 +5,7 @@ time and selected factor at the original budget recorded in the manifest.
 Print predictions for the requested budget as JSON. Replay needs no new
 GPU measurements or retraining.
 
-    python -m cost_model.replay results results/jax-model --budget 100
+    python -m cost_model.replay results/raw/synthetic/a800 results/models/a800/jax-model --budget 100
 """
 
 import argparse

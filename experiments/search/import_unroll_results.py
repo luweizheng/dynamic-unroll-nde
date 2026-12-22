@@ -50,7 +50,8 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument('input', type=Path, help='Directory containing search-k<factor>-r<repeat>.json files')
-    parser.add_argument('--root', type=Path, default=Path('results/unroll-search'))
+    parser.add_argument('--root', type=Path, default=Path('results/raw/unroll-search'))
+    parser.add_argument('--output-dir', type=Path, help='Override the summary directory')
     parser.add_argument('--gpu', required=True, choices=('rtx4090', 'a800', 'v100'))
     parser.add_argument('--gpu-uuid')
     parser.add_argument('--driver')
@@ -122,7 +123,7 @@ def main():
         source_sha256={path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in args.sources},
     )
     publish(plan, samples, args.root)
-    rebuild(args.root)
+    rebuild(args.root, args.output_dir)
 
 
 if __name__ == '__main__':

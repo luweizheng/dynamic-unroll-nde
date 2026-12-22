@@ -21,7 +21,7 @@ Code was run using python 3.10.4
 
 ## Run Code
 
-See the [experiment configurations](experiments/configs/) for the four workloads and the [cost model guide](cost_model/README.md) for training and evaluation.
+See the [experiment guide](experiments/README.md) to collect application timings and redraw the paper figures from the included summaries. The [cost model guide](cost_model/README.md) covers training and online selection.
 
 You can configure parameters in `*.py` or in `run.sh`, details are displayed in each `*.py` file.
 

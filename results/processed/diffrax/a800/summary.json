@@ -1,0 +1,114 @@
+{
+  "gpu": "a800",
+  "source": "raw/diffrax/a800/results",
+  "results": [
+    {
+      "task": "node/euler",
+      "diffrax_solver": "Euler",
+      "samples": [
+        818.3270600200631,
+        770.5159385353327,
+        855.7595227160491
+      ],
+      "diffrax_seconds": 814.8675070904816,
+      "diffrax_std_seconds": 42.72696503202812,
+      "k1_seconds": 23.651153287229437,
+      "best_k": 8,
+      "best_seconds": 18.048887462820858,
+      "speedup_over_diffrax": 45.14779699131251,
+      "predicted_k": 4,
+      "predicted_seconds": 18.4307774657694,
+      "predicted_speedup": 44.21232411947331
+    },
+    {
+      "task": "node/ralston",
+      "diffrax_solver": "Bosh3",
+      "samples": [
+        921.1961114061996,
+        935.7337642200291,
+        929.4415139709599
+      ],
+      "diffrax_seconds": 928.7904631990629,
+      "diffrax_std_seconds": 7.290660989550389,
+      "k1_seconds": 58.66372803148503,
+      "best_k": 5,
+      "best_seconds": 49.28343866439536,
+      "speedup_over_diffrax": 18.845894044119614,
+      "predicted_k": 5,
+      "predicted_seconds": 49.28343866439536,
+      "predicted_speedup": 18.845894044119614
+    },
+    {
+      "task": "ncde/euler",
+      "diffrax_solver": "Euler",
+      "samples": [
+        57.437073330860585,
+        59.29403119627386,
+        57.07151713874191
+      ],
+      "diffrax_seconds": 57.934207221958786,
+      "diffrax_std_seconds": 1.1917419029473684,
+      "k1_seconds": 23.492357111380745,
+      "best_k": 8,
+      "best_seconds": 20.016779439368594,
+      "speedup_over_diffrax": 2.8942821395141602,
+      "predicted_k": 4,
+      "predicted_seconds": 20.553749444584053,
+      "predicted_speedup": 2.81866855379151
+    },
+    {
+      "task": "ncde/ralston",
+      "diffrax_solver": "Bosh3",
+      "samples": [
+        164.98012476414442,
+        169.78630355000496,
+        165.1710976609029
+      ],
+      "diffrax_seconds": 166.64584199168408,
+      "diffrax_std_seconds": 2.7213951865343704,
+      "k1_seconds": 61.06525069583828,
+      "best_k": 5,
+      "best_seconds": 56.82152411186447,
+      "speedup_over_diffrax": 2.9327942992801215,
+      "predicted_k": 2,
+      "predicted_seconds": 57.6814383942013,
+      "predicted_speedup": 2.8890722324365083
+    },
+    {
+      "task": "lode/euler",
+      "diffrax_solver": "Euler",
+      "samples": [
+        112.01224330766127,
+        110.71421944815665,
+        111.81062404206023
+      ],
+      "diffrax_seconds": 111.51236226595938,
+      "diffrax_std_seconds": 0.698524552376603,
+      "k1_seconds": 8.08593242863814,
+      "best_k": 2,
+      "best_seconds": 7.725585949296753,
+      "speedup_over_diffrax": 14.4341624050031,
+      "predicted_k": 4,
+      "predicted_seconds": 7.95552086054037,
+      "predicted_speedup": 14.016978174121087
+    },
+    {
+      "task": "lode/ralston",
+      "diffrax_solver": "Bosh3",
+      "samples": [
+        129.03540682792664,
+        128.65826981374994,
+        127.85950800403953
+      ],
+      "diffrax_seconds": 128.5177282152387,
+      "diffrax_std_seconds": 0.6004152452168772,
+      "k1_seconds": 13.120572903193533,
+      "best_k": 2,
+      "best_seconds": 13.011392233117173,
+      "speedup_over_diffrax": 9.877323341934899,
+      "predicted_k": 2,
+      "predicted_seconds": 13.011392233117173,
+      "predicted_speedup": 9.877323341934899
+    }
+  ]
+}

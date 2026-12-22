@@ -10,7 +10,8 @@ from pathlib import Path
 
 
 def run(root):
-    folder_root = root / 'budgets/rtx4090'
+    folder_root = root / 'raw/budgets/rtx4090'
+    output = root / 'processed/budgets/rtx4090'
     # The published short sweep combines two batches. Fresh sweeps use one
     # directory per framework and do not require the historical batch index.
     index = folder_root / 'provenance.csv'
@@ -25,7 +26,7 @@ def run(root):
             raise ValueError('Short-budget records differ from the provenance index')
     ks = (1, 2, 4, 5, 8, 10, 16, 20)
     budgets = (100, 1000)
-    with (root / 'unroll-search/summary.csv').open() as f:
+    with (root / 'processed/unroll-search/summary.csv').open() as f:
         long = [
             r
             for r in csv.DictReader(f)
@@ -36,7 +37,8 @@ def run(root):
         return {k: v for k, v in d.get('config', {}).items() if k not in ('output', 'unroll')}
 
     def save(name, rows):
-        with (folder_root / name).open('w', newline='') as f:
+        output.mkdir(parents=True, exist_ok=True)
+        with (output / name).open('w', newline='') as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(rows)

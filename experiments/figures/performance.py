@@ -17,10 +17,10 @@ from matplotlib.patches import Rectangle
 
 
 def render(root):
-    exp = root
+    exp = root / 'processed'
     out = root / 'figures'
     out.mkdir(parents=True, exist_ok=True)
-    review = root / 'analysis'
+    review = exp / 'analysis'
 
     def rows(path):
         with path.open() as f:

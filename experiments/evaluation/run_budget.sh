@@ -2,7 +2,7 @@
 set -euo pipefail
 # Run the full short-budget grid with one visible GPU from the repository root.
 framework=${1:?expected jax or torch}
-out=${2:-results}/budgets/rtx4090/$framework-short
+out=${2:-results}/raw/budgets/rtx4090/$framework-short
 [[ $framework == jax || $framework == torch ]] || exit 2
 : "${CUDA_VISIBLE_DEVICES:?select a single GPU}"
 [[ $CUDA_VISIBLE_DEVICES != *,* ]] || exit 2

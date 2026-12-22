@@ -1,10 +1,17 @@
+from pathlib import Path
 import unittest
 
 from cost_model.graph_features import describe
-from experiments.evaluation.evaluate import phase_errors
+from experiments.evaluation.evaluate import phase_errors, report_dir
 
 
 class TraceTests(unittest.TestCase):
+    def test_report_location(self):
+        model = Path('other/models/v100/torch-model')
+        self.assertEqual(report_dir(model), Path('other/processed/evaluation/v100/torch'))
+        self.assertEqual(report_dir(model, Path('reports')), Path('reports'))
+        self.assertEqual(report_dir(Path('standalone')), Path('standalone'))
+
     def test_branches(self):
         graph = describe([('mm', [], ['left'], 32, 64), ('mm', [], ['right'], 32, 64),
                           ('add', ['left', 'right'], ['sum'], 32, 0),
