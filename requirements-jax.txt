@@ -1,0 +1,7 @@
+# Install a CUDA-compatible JAX and jaxlib pair for your GPU first.
+-r requirements.txt
+jax>=0.3.17
+jaxlib>=0.3.15
+equinox>=0.7.0
+diffrax>=0.2.1
+optax>=0.1.2

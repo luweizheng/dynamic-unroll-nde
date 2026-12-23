@@ -231,8 +231,9 @@ For measurements, expose one NVIDIA GPU and set `JAX_PYTHON` and `TORCH_PYTHON` 
 Both need NumPy.
 The JAX worker uses Optax.
 The PyTorch worker requires `torch.compile` and `torch._higher_order_ops.scan`.
+Use [requirements-jax.txt](../requirements-jax.txt) and [requirements-torch.txt](../requirements-torch.txt) in separate environments.
 The recorded training batches used JAX 0.3.17 and PyTorch 2.14.1+cu126 or 2.15.0+cu132.
-The root requirements file alone does not provide both environments.
+The JAX application runs used jaxlib 0.3.15, Equinox 0.7.0, Optax 0.1.2, and Diffrax 0.2.1 for the Diffrax baselines.
 
 ```bash
 "$JAX_PYTHON" -m synthetic.collect jax synthetic/configs/verify.json results/raw/synthetic/a800/jax-check --verify

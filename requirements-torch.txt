@@ -1,0 +1,3 @@
+# Install a CUDA-compatible PyTorch build with torch._higher_order_ops.scan first.
+-r requirements.txt
+torch>=2.14.1

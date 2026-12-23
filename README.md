@@ -79,10 +79,16 @@ Changing the training budget reuses the same two regressors.
 
 ### Environment
 
-| Framework | Recommended version | NDE dependencies |
+Choose one command from the repository root. For GPU training, first install a CUDA-compatible build of your chosen framework in a separate environment.
+Both GPU requirements files include the [shared dependencies](requirements.txt).
+
+| Task | Install command | Framework requirements |
 | --- | --- | --- |
-| JAX | `>=0.3.17` | CUDA-compatible jaxlib, NumPy, Equinox, Optax, Diffrax |
-| PyTorch | `>=2.14.1` | TorchInductor and `torch._higher_order_ops.scan` |
+| CPU evaluation and plotting | `python -m pip install -r requirements.txt` | No GPU framework required |
+| JAX training and tuning | `python -m pip install -r requirements-jax.txt` | JAX `>=0.3.17` and a matching GPU build of jaxlib |
+| PyTorch training and tuning | `python -m pip install -r requirements-torch.txt` | PyTorch `>=2.14.1` with TorchInductor and `torch._higher_order_ops.scan` |
+
+These lower bounds allow newer releases. For the versions used in the experiments, see the [GPU environments](synthetic/README.md#numerical-verification) and [CPU evaluation setup](experiments/README.md#rebuild-the-paper-results-on-cpu).
 
 ### Run a Neural ODE
 
@@ -239,11 +245,6 @@ See the [experiment guide](experiments/README.md) to collect new GPU measurement
 | [experiments/](experiments/README.md) | Experiment orchestration, evaluation, and plotting |
 | [results/processed/](results/processed/) | Selected summaries used to redraw the evaluation figures |
 | [tests/](tests/) | Automated tests and fixtures |
-
-## Citation
-
-Weizheng Lu, Yaobo Jia, Feng Zhang, Yang Bai, Yueguo Chen, Bei Yu, and Xiaoyong Du.
-*GADUS: GPU-based Automatically Dynamic Unrolling Neural Differential Equation Solver.*
 
 ## License
 
